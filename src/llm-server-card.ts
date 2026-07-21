@@ -287,7 +287,7 @@ export class LlmServerCard extends LitElement {
 
         <div class="service-body ${expanded ? 'expanded' : ''}">
           ${!hasServerMetrics ? this._renderMetrics(service, options) : ''}
-          ${this._renderPerformance(service)}
+          ${status === 'running' ? this._renderPerformance(service) : ''}
           ${options.show_actions !== false ? this._renderActions(service, status) : ''}
           ${options.show_uptime && service.uptime_entity
             ? html`<div class="service-uptime">
