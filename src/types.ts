@@ -1,7 +1,7 @@
 /**
  * Service status enum
  */
-export type ServiceStatus = 'running' | 'stopped' | 'restarting' | 'paused' | 'unknown';
+export type ServiceStatus = 'running' | 'stopped' | 'restarting' | 'starting' | 'paused' | 'unknown';
 
 /**
  * GPU metrics data

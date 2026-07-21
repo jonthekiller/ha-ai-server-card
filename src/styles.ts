@@ -238,6 +238,11 @@ export const cardStyles = css`
     color: #ff9800;
   }
 
+  .status-indicator.starting {
+    background: color-mix(in srgb, #03a9f4 12%, transparent);
+    color: #03a9f4;
+  }
+
   .status-indicator.unknown {
     background: color-mix(in srgb, #9e9e9e 12%, transparent);
     color: #9e9e9e;
@@ -261,6 +266,11 @@ export const cardStyles = css`
 
   .status-dot.restarting {
     background: #ff9800;
+    animation: status-pulse 1s ease-in-out infinite;
+  }
+
+  .status-dot.starting {
+    background: #03a9f4;
     animation: status-pulse 1s ease-in-out infinite;
   }
 
@@ -510,5 +520,53 @@ export const cardStyles = css`
 
   .refresh-btn.spinning ha-icon {
     animation: spin 1s linear infinite;
+  }
+
+  /* === Toast notification === */
+  .card-toast {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    margin: 8px 12px 12px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    animation: toast-fade-in 0.3s ease-out;
+  }
+
+  .card-toast ha-icon {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+
+  .card-toast.success {
+    background: color-mix(in srgb, #4caf50 12%, transparent);
+    color: #4caf50;
+  }
+
+  .card-toast.success ha-icon {
+    color: #4caf50;
+  }
+
+  .card-toast.error {
+    background: color-mix(in srgb, #f44336 12%, transparent);
+    color: #f44336;
+  }
+
+  .card-toast.error ha-icon {
+    color: #f44336;
+  }
+
+  @keyframes toast-fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 `;

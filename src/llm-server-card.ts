@@ -50,7 +50,9 @@ export class LlmServerCard extends LitElement {
   @property({ type: String }) private _title?: string;
   @state() private _config?: LlmServerCardConfig;
   @state() private _refreshing = false;
+  @state() private _toast?: { message: string; type: 'success' | 'error' };
   private _refreshInterval?: number;
+  private _pendingStatuses = new Map<string, { status: ServiceStatus; timer: number }>();
 
   public static async getConfigElement(): Promise<HTMLElement> {
     await import('./llm-server-card-editor');
@@ -128,6 +130,7 @@ export class LlmServerCard extends LitElement {
         ${this._renderHeader(server, options!)}
         ${server.metrics ? this._renderServerMetrics(server.metrics) : ''}
         ${this._renderServices(services, options!, !!server.metrics)}
+        ${this._toast ? this._renderToast() : ''}
       </ha-card>
     `;
   }
@@ -381,24 +384,24 @@ export class LlmServerCard extends LitElement {
   private _renderActions(service: ServiceConfig, status: ServiceStatus) {
     const actions: TemplateResult[] = [];
 
-    if (service.start_service) {
+if (service.start_service) {
       actions.push(this._renderActionButton(
-        'Start', 'mdi:play', service.start_service, status === 'running'
+        'Start', 'mdi:play', service.start_service, status === 'running' || status === 'starting' || status === 'restarting', service
       ));
     }
     if (service.stop_service) {
       actions.push(this._renderActionButton(
-        'Stop', 'mdi:stop', service.stop_service, status === 'stopped'
+        'Stop', 'mdi:stop', service.stop_service, status === 'stopped', service
       ));
     }
     if (service.restart_service) {
       actions.push(this._renderActionButton(
-        'Restart', 'mdi:restart', service.restart_service, false
+        'Restart', 'mdi:restart', service.restart_service, false, service
       ));
     }
     if (service.logs_service) {
       actions.push(this._renderActionButton(
-        'Logs', 'mdi:text-box', service.logs_service, false
+        'Logs', 'mdi:text-box', service.logs_service, false, service
       ));
     }
 
@@ -407,17 +410,18 @@ export class LlmServerCard extends LitElement {
     return html`<div class="service-actions">${actions}</div>`;
   }
 
-private _renderActionButton(
+  private _renderActionButton(
     label: string,
     icon: string,
     service: string,
-    disabled: boolean
+    disabled: boolean,
+    serviceConfig: ServiceConfig
   ) {
     return html`
       <ha-icon-button
         .label="${label}"
         .disabled=${disabled}
-        @click=${() => this._handleAction(label, service)}
+        @click=${() => this._handleAction(label, service, serviceConfig)}
       >
         <ha-icon icon="${icon}"></ha-icon>
       </ha-icon-button>
@@ -425,6 +429,24 @@ private _renderActionButton(
   }
 
   private _getServiceStatus(service: ServiceConfig): ServiceStatus {
+    // Check pending optimistic status first
+    const pending = this._pendingStatuses.get(service.name);
+    if (pending) {
+      // Clear if HA state has caught up
+      if (service.status_entity && this.hass) {
+        const entity = this.hass.states[service.status_entity];
+        if (entity) {
+          const lower = entity.state.toLowerCase();
+          if ((pending.status === 'restarting' || pending.status === 'starting') && (lower.includes('running') || lower === 'ready')) {
+            this._clearPendingStatus(service.name);
+          } else if (pending.status === 'stopped' && (lower.includes('stopped') || lower === 'off' || lower === 'down')) {
+            this._clearPendingStatus(service.name);
+          }
+        }
+      }
+      return pending.status;
+    }
+
     if (!service.status_entity || !this.hass) return 'unknown';
     const entity = this.hass.states[service.status_entity];
     if (!entity) return 'unknown';
@@ -432,24 +454,73 @@ private _renderActionButton(
     const lower = entity.state.toLowerCase();
     if (lower.includes('running') || lower === 'on' || lower === 'ready') return 'running';
     if (lower.includes('stopped') || lower.includes('exited') || lower === 'off' || lower === 'down') return 'stopped';
-    if (lower.includes('restarting') || lower.includes('created') || lower === 'starting') return 'restarting';
+    if (lower === 'starting') return 'starting';
+    if (lower.includes('restarting') || lower.includes('created')) return 'restarting';
     return 'unknown';
   }
 
-  private async _handleAction(action: string, service: string): Promise<void> {
+  private _setPendingStatus(serviceName: string, status: ServiceStatus): void {
+    this._clearPendingStatus(serviceName);
+    const timer = window.setTimeout(() => {
+      this._clearPendingStatus(serviceName);
+    }, 10000);
+    this._pendingStatuses.set(serviceName, { status, timer });
+    this.requestUpdate();
+  }
+
+  private _clearPendingStatus(serviceName: string): void {
+    const pending = this._pendingStatuses.get(serviceName);
+    if (pending) {
+      clearTimeout(pending.timer);
+      this._pendingStatuses.delete(serviceName);
+    }
+  }
+
+  private async _handleAction(action: string, service: string, serviceConfig: ServiceConfig): Promise<void> {
     if (!this.hass || !isValidService(service)) return;
     const { domain, service: serviceName } = parseService(service);
+
+    // Set optimistic status
+    let pendingStatus: ServiceStatus;
+    if (action === 'Start') pendingStatus = 'starting';
+    else if (action === 'Stop') pendingStatus = 'stopped';
+    else if (action === 'Restart') pendingStatus = 'restarting';
+    else return; // Logs action, no status change
+
+    this._setPendingStatus(serviceConfig.name, pendingStatus);
+
     try {
       await this.hass.callService(domain, serviceName);
+      this._showToast(`${serviceConfig.name}: ${action} sent`, 'success');
     } catch (err) {
       console.error(`Failed to call ${service}:`, err);
+      this._clearPendingStatus(serviceConfig.name);
+      this._showToast(`Failed: ${serviceConfig.name}`, 'error');
     }
+  }
+
+  private _showToast(message: string, type: 'success' | 'error'): void {
+    this._toast = { message, type };
+    setTimeout(() => {
+      this._toast = undefined;
+    }, 3000);
+  }
+
+  private _renderToast(): TemplateResult {
+    return html`
+      <div class="card-toast ${this._toast!.type}">
+        <ha-icon icon="${this._toast!.type === 'success' ? 'mdi:check-circle' : 'mdi:alert-circle'}"></ha-icon>
+        <span>${this._toast!.message}</span>
+      </div>
+    `;
   }
 
   private async _handleRefresh(): Promise<void> {
     this._refreshing = true;
+    this.requestUpdate();
     await new Promise((resolve) => setTimeout(resolve, 500));
     this._refreshing = false;
+    this.requestUpdate();
   }
 
   private _setupRefresh(): void {
@@ -475,6 +546,9 @@ private _renderActionButton(
     super.disconnectedCallback();
     if (this._refreshInterval) {
       clearInterval(this._refreshInterval);
+    }
+    for (const [name] of this._pendingStatuses) {
+      this._clearPendingStatus(name);
     }
   }
 
@@ -514,6 +588,53 @@ private _renderActionButton(
         .service-actions ha-icon-button[disabled] {
           opacity: 0.3;
           pointer-events: none;
+        }
+
+        /* === Toast === */
+        .card-toast {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 10px 16px;
+          margin: 8px 12px;
+          border-radius: 8px;
+          font-size: 0.8rem;
+          font-weight: 500;
+          animation: toast-fade-in 0.3s ease-out;
+        }
+
+        .card-toast.success {
+          background: color-mix(in srgb, #4caf50 12%, transparent);
+          color: #4caf50;
+        }
+
+        .card-toast.success ha-icon {
+          color: #4caf50;
+        }
+
+        .card-toast.error {
+          background: color-mix(in srgb, #f44336 12%, transparent);
+          color: #f44336;
+        }
+
+        .card-toast.error ha-icon {
+          color: #f44336;
+        }
+
+        .card-toast ha-icon {
+          width: 24px;
+          height: 24px;
+        }
+
+        @keyframes toast-fade-in {
+          from {
+            opacity: 0;
+            transform: translateY(8px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
         }
       `,
     ];
