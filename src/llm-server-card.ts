@@ -287,7 +287,7 @@ export class LlmServerCard extends LitElement {
 
         <div class="service-body ${expanded ? 'expanded' : ''}">
           ${!hasServerMetrics ? this._renderMetrics(service, options) : ''}
-          ${status === 'running' ? this._renderPerformance(service) : ''}
+          ${this._renderPerformance(service, status)}
           ${options.show_actions !== false ? this._renderActions(service, status) : ''}
           ${options.show_uptime && service.uptime_entity
             ? html`<div class="service-uptime">
@@ -413,20 +413,17 @@ export class LlmServerCard extends LitElement {
     `;
   }
 
-  private _renderPerformance(service: ServiceConfig) {
-    if (!service.metrics_entity || !this.hass) return html``;
+  private _renderPerformance(service: ServiceConfig, status: ServiceStatus) {
+    if (!service.metrics_entity || !this.hass || status !== 'running') return html``;
     const entity = this.hass.states[service.metrics_entity];
-    if (!entity || entity.state === 'unavailable') return html``;
+    if (!entity || entity.state === 'unavailable' || entity.state === 'unknown') return html``;
 
     const attrs = entity.attributes;
-    const running = parseInt(attrs.running) || 0;
-    const waiting = parseInt(attrs.waiting) || 0;
-    const ttft = parseFloat(attrs.ttft) || 0;
-    const cache = parseFloat(attrs.cache) || 0;
-    const tokens = parseInt(attrs.tokens) || 0;
-
-    // Don't render if no valid data
-    if (!running && !waiting && !ttft && !cache && !tokens) return html``;
+    const running = Number(attrs.running) || 0;
+    const waiting = Number(attrs.waiting) || 0;
+    const ttft = Number(attrs.ttft) || 0;
+    const cache = Number(attrs.cache) || 0;
+    const tokens = Number(attrs.tokens) || 0;
 
     const ttftPct = Math.min(100, (ttft / 2000) * 100);
     const ttftColor = getMetricColorClass(ttftPct);
