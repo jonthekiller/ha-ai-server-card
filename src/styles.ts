@@ -43,9 +43,15 @@ export const cardStyles = css`
   .header-meta {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     font-size: 0.8rem;
     color: var(--secondary-text-color, #757575);
+  }
+
+  .header-time {
+    font-size: 0.7rem;
+    color: var(--secondary-text-color, #757575);
+    opacity: 0.7;
   }
 
   /* === Server metrics grid === */
@@ -173,6 +179,38 @@ export const cardStyles = css`
     align-items: center;
     justify-content: space-between;
     margin-bottom: 10px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .service-header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .service-chevron {
+    width: 24px;
+    height: 24px;
+    color: var(--secondary-text-color, #757575);
+    transition: transform 0.2s ease;
+  }
+
+  .service-chevron.expanded {
+    transform: rotate(180deg);
+  }
+
+  /* === Service body (expand/collapse) === */
+  .service-body {
+    overflow: hidden;
+    max-height: 0;
+    transition: max-height 0.3s ease, opacity 0.2s ease;
+    opacity: 0;
+  }
+
+  .service-body.expanded {
+    max-height: 600px;
+    opacity: 1;
   }
 
   .service-title {
@@ -473,6 +511,14 @@ export const cardStyles = css`
   .service-uptime ha-icon {
     width: 24px;
     height: 24px;
+  }
+
+  .entity-warning {
+    width: 16px !important;
+    height: 16px !important;
+    color: #ff9800 !important;
+    margin-left: 4px;
+    flex-shrink: 0;
   }
 
   /* === Loading state === */

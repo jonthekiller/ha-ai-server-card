@@ -51,8 +51,10 @@ export class LlmServerCard extends LitElement {
   @state() private _config?: LlmServerCardConfig;
   @state() private _refreshing = false;
   @state() private _toast?: { message: string; type: 'success' | 'error' };
+  @state() private _lastUpdate = Date.now();
   private _refreshInterval?: number;
   private _pendingStatuses = new Map<string, { status: ServiceStatus; timer: number }>();
+  private _expandedServices = new Map<string, boolean>();
 
   public static async getConfigElement(): Promise<HTMLElement> {
     await import('./llm-server-card-editor');
@@ -203,6 +205,7 @@ export class LlmServerCard extends LitElement {
         </div>
         <div class="header-meta">
           ${server.ip ? html`<span>${server.ip}</span>` : ''}
+          <span class="header-time" title="${new Date(this._lastUpdate).toLocaleTimeString()}">${this._formatTimeAgo()}</span>
           <button
             class="refresh-btn ${this._refreshing ? 'spinning' : ''}"
             @click=${this._handleRefresh}
@@ -213,6 +216,27 @@ export class LlmServerCard extends LitElement {
         </div>
       </div>
     `;
+  }
+
+  private _formatTimeAgo(): string {
+    const diff = Math.floor((Date.now() - this._lastUpdate) / 1000);
+    if (diff < 5) return 'now';
+    if (diff < 60) return `${diff}s ago`;
+    return `${Math.floor(diff / 60)}m ago`;
+  }
+
+  private _isServiceExpanded(serviceName: string, compact: boolean): boolean {
+    return this._expandedServices.get(serviceName) ?? !compact;
+  }
+
+  private _toggleService(serviceName: string): void {
+    const current = this._expandedServices.get(serviceName);
+    this._expandedServices.set(serviceName, current === undefined ? false : !current);
+    this.requestUpdate();
+  }
+
+  private _isEntityUnavailable(entity?: HassEntity): boolean {
+    return !entity || entity.state === 'unavailable' || entity.state === 'unknown';
   }
 
   private _renderServices(services: ServiceConfig[], options: DisplayOptions, hasServerMetrics: boolean = false) {
@@ -238,10 +262,11 @@ export class LlmServerCard extends LitElement {
     const model = options.show_model && service.model_entity
       ? this.hass?.states[service.model_entity]?.state
       : undefined;
+    const expanded = this._isServiceExpanded(service.name, !!options.compact);
 
     return html`
       <div class="service-card" style="--service-color: ${service.color || 'var(--primary-color)'}">
-        <div class="service-header">
+        <div class="service-header" @click=${() => this._toggleService(service.name)}>
           <div class="service-title">
             <div class="service-icon-circle">
               <ha-icon icon="${icon}"></ha-icon>
@@ -251,22 +276,28 @@ export class LlmServerCard extends LitElement {
               ${model ? html`<div class="service-subtitle">${model}</div>` : ''}
             </div>
           </div>
-          <div class="status-indicator ${status}" title="${status}">
-            <span class="status-dot ${status}"></span>
-            <span>${status}</span>
+          <div class="service-header-right">
+            <div class="status-indicator ${status}" title="${status}">
+              <span class="status-dot ${status}"></span>
+              <span>${status}</span>
+            </div>
+            <ha-icon class="service-chevron ${expanded ? 'expanded' : ''}" icon="mdi:chevron-down"></ha-icon>
           </div>
         </div>
 
-        ${!hasServerMetrics ? this._renderMetrics(service, options) : ''}
-
-        ${options.show_actions !== false ? this._renderActions(service, status) : ''}
-
-        ${options.show_uptime && service.uptime_entity
-          ? html`<div class="service-uptime">
-              <ha-icon icon="mdi:clock-outline"></ha-icon>
-              <span>${this.hass?.states[service.uptime_entity]?.state || '—'}</span>
-            </div>`
-          : ''}
+        <div class="service-body ${expanded ? 'expanded' : ''}">
+          ${!hasServerMetrics ? this._renderMetrics(service, options) : ''}
+          ${options.show_actions !== false ? this._renderActions(service, status) : ''}
+          ${options.show_uptime && service.uptime_entity
+            ? html`<div class="service-uptime">
+                <ha-icon icon="mdi:clock-outline"></ha-icon>
+                <span>${this.hass?.states[service.uptime_entity]?.state || '—'}</span>
+                ${this._isEntityUnavailable(this.hass?.states[service.uptime_entity])
+                  ? html`<ha-icon class="entity-warning" icon="mdi:alert-circle-outline" title="Entity unavailable"></ha-icon>`
+                  : ''}
+              </div>`
+            : ''}
+        </div>
       </div>
     `;
   }
@@ -421,7 +452,9 @@ if (service.start_service) {
       <ha-icon-button
         .label="${label}"
         .disabled=${disabled}
+        title="${label}"
         @click=${() => this._handleAction(label, service, serviceConfig)}
+        @click.stop
       >
         <ha-icon icon="${icon}"></ha-icon>
       </ha-icon-button>
@@ -520,6 +553,7 @@ if (service.start_service) {
     this.requestUpdate();
     await new Promise((resolve) => setTimeout(resolve, 500));
     this._refreshing = false;
+    this._lastUpdate = Date.now();
     this.requestUpdate();
   }
 
