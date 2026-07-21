@@ -7,10 +7,13 @@ A custom Home Assistant Lovelace card for managing AI inference servers. Monitor
 
 ## Features
 
-- **Service Status** — Real-time status badges (running, stopped, restarting)
+- **Service Status** — Real-time status badges (running, stopped, starting, restarting, paused, unknown)
+- **Optimistic UI** — Status updates instantly after action (start/stop/restart), reverts on error
+- **Toast Notifications** — Visual feedback on every action (success/error)
 - **Server Metrics** — Shared GPU/RAM/temperature bars for multi-model setups
 - **Per-Service Metrics** — VRAM, temperature, TPS, context length per service
-- **Service Controls** — Start, stop, restart services with one click
+- **Service Controls** — Start, stop, restart services with one click; buttons disabled during transitions
+- **Manual Refresh** — Force-refresh button to sync card with current HA state
 - **Mushroom Style** — Clean, modern design matching the Mushroom card ecosystem
 - **Configurable** — Custom refresh interval, compact mode, show/hide metrics
 - **Multi-Service** — Manage multiple AI services (vLLM, Ollama, llama.cpp, etc.)
