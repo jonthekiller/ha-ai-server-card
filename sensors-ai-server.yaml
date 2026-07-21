@@ -1,0 +1,106 @@
+# AI Server Sensors - Home Assistant command_line
+# Include dans configuration.yaml:
+#   sensor: !include sensors-ai-server.yaml
+
+sensor:
+
+  # ── GPU Usage ─────────────────────────────────────────
+  - platform: command_line
+    name: "AI GPU Usage"
+    command: >
+      ssh -i /config/homeassistant.key
+      -o StrictHostKeyChecking=no
+      jonthekiller@192.168.1.100
+      "nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader"
+    scan_interval: 15
+    unit_of_measurement: "%"
+    value_template: "{{ value.strip() | replace('%', '') | float }}"
+
+  # ── VRAM Usage ────────────────────────────────────────
+  - platform: command_line
+    name: "AI VRAM Usage"
+    command: >
+      ssh -i /config/homeassistant.key
+      -o StrictHostKeyChecking=no
+      jonthekiller@192.168.1.100
+      "nvidia-smi --query-gpu=memory.used --format=csv,noheader"
+    scan_interval: 15
+    unit_of_measurement: "MiB"
+    value_template: "{{ value.strip() | replace(' MiB', '') | float }}"
+
+  # ── VRAM Total ────────────────────────────────────────
+  - platform: command_line
+    name: "AI VRAM Total"
+    command: >
+      ssh -i /config/homeassistant.key
+      -o StrictHostKeyChecking=no
+      jonthekiller@192.168.1.100
+      "nvidia-smi --query-gpu=memory.total --format=csv,noheader"
+    scan_interval: 300
+    unit_of_measurement: "MiB"
+    value_template: "{{ value.strip() | replace(' MiB', '') | float }}"
+
+  # ── GPU Temperature ──────────────────────────────────
+  - platform: command_line
+    name: "AI GPU Temperature"
+    command: >
+      ssh -i /config/homeassistant.key
+      -o StrictHostKeyChecking=no
+      jonthekiller@192.168.1.100
+      "nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader"
+    scan_interval: 30
+    unit_of_measurement: "°C"
+    value_template: "{{ value.strip() | float }}"
+
+  # ── vLLM Status (via status.sh) ──────────────────────
+  - platform: command_line
+    name: "AI vLLM Status"
+    command: >
+      ssh -i /config/homeassistant.key
+      -o StrictHostKeyChecking=no
+      jonthekiller@192.168.1.100
+      "cd /home/jonthekiller/docker/models/Qwen3.6-27B-NVFP4-vLLM && sudo ./status.sh"
+    scan_interval: 30
+
+  # ── vLLM Model ────────────────────────────────────────
+  - platform: command_line
+    name: "AI vLLM Model"
+    command: >
+      ssh -i /config/homeassistant.key
+      -o StrictHostKeyChecking=no
+      jonthekiller@192.168.1.100
+      "curl -s http://localhost:8000/v1/models | jq -r '.data[0].id // empty' 2>/dev/null || echo unknown"
+    scan_interval: 300
+
+  # ── vLLM TPS (tokens/sec) ────────────────────────────
+  - platform: command_line
+    name: "AI vLLM TPS"
+    command: >
+      ssh -i /config/homeassistant.key
+      -o StrictHostKeyChecking=no
+      jonthekiller@192.168.1.100
+      "curl -s http://localhost:8000/metrics 2>/dev/null | grep 'vllm:prompt_tokens_total' | awk '{print $2}' || echo 0"
+    scan_interval: 10
+    unit_of_measurement: "tok/s"
+    value_template: "{{ value | float }}"
+
+  # ── vLLM Context Length ──────────────────────────────
+  - platform: command_line
+    name: "AI vLLM Context"
+    command: >
+      ssh -i /config/homeassistant.key
+      -o StrictHostKeyChecking=no
+      jonthekiller@192.168.1.100
+      "curl -s http://localhost:8000/v1/models | jq '.data[0].max_model_len // 8192' 2>/dev/null || echo 0"
+    scan_interval: 300
+    value_template: "{{ value | int }}"
+
+  # ── vLLM Uptime ───────────────────────────────────────
+  - platform: command_line
+    name: "AI vLLM Uptime"
+    command: >
+      ssh -i /config/homeassistant.key
+      -o StrictHostKeyChecking=no
+      jonthekiller@192.168.1.100
+      "cd /home/jonthekiller/docker/models/Qwen3.6-27B-NVFP4-vLLM && sudo ./uptime.sh 2>/dev/null || echo unknown"
+    scan_interval: 60

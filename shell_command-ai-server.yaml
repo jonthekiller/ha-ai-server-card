@@ -1,0 +1,28 @@
+# AI Server Shell Commands - Home Assistant
+#
+# Include dans configuration.yaml:
+#   shell_command: !include shell_command-ai-server.yaml
+
+vllm_start: >
+  ssh -i /config/homeassistant.key
+  -o StrictHostKeyChecking=no
+  jonthekiller@192.168.1.100
+  "cd /home/jonthekiller/docker/models/Qwen3.6-27B-NVFP4-vLLM && sudo ./start.sh"
+
+vllm_stop: >
+  ssh -i /config/homeassistant.key
+  -o StrictHostKeyChecking=no
+  jonthekiller@192.168.1.100
+  "cd /home/jonthekiller/docker/models/Qwen3.6-27B-NVFP4-vLLM && sudo ./stop.sh"
+
+vllm_restart: >
+  ssh -i /config/homeassistant.key
+  -o StrictHostKeyChecking=no
+  jonthekiller@192.168.1.100
+  "cd /home/jonthekiller/docker/models/Qwen3.6-27B-NVFP4-vLLM && sudo ./restart.sh"
+
+vllm_logs: >
+  ssh -i /config/homeassistant.key
+  -o StrictHostKeyChecking=no
+  jonthekiller@192.168.1.100
+  "cd /home/jonthekiller/docker/models/Qwen3.6-27B-NVFP4-vLLM && sudo ./logs.sh"

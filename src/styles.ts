@@ -1,13 +1,15 @@
 import { css } from 'lit';
 
 /**
- * Mushroom-inspired card styles
+ * Mushroom-inspired card styles - advanced
  */
 export const cardStyles = css`
   /* === Card container === */
   ha-card {
-    padding: 16px;
+    padding: 0;
+    overflow: hidden;
     font-family: var(--paper-font-common-base, 'Roboto', sans-serif);
+    background: var(--card-background-color, var(--primary-background-color, #ffffff));
   }
 
   /* === Header === */
@@ -15,53 +17,228 @@ export const cardStyles = css`
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 16px;
-    padding-bottom: 12px;
+    padding: 16px 16px 12px;
     border-bottom: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
   }
 
   .header-title {
     display: flex;
     align-items: center;
+    gap: 10px;
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--primary-text-color, #212121);
+    line-height: 1;
+  }
+
+  .header-title ha-icon {
+    color: var(--primary-color, #03a9f4);
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .header-meta {
+    display: flex;
+    align-items: center;
     gap: 8px;
-    font-size: 1.2rem;
+    font-size: 0.8rem;
+    color: var(--secondary-text-color, #757575);
+  }
+
+  /* === Server metrics grid === */
+  .server-metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+  }
+
+  .server-metric-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .server-metric-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.75rem;
+  }
+
+.server-metric-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+
+  .server-metric-icon ha-icon {
+    width: 24px;
+    height: 24px;
+    color: var(--secondary-text-color, #757575);
+  }
+
+  .server-metric-label {
+    color: var(--secondary-text-color, #757575);
+    min-width: 32px;
+  }
+
+  .server-metric-value {
+    margin-left: auto;
     font-weight: 500;
     color: var(--primary-text-color, #212121);
   }
 
-  .header-icon {
-    font-size: 1.4rem;
-    color: var(--primary-color, #03a9f4);
+  .server-metric-value.warning {
+    color: #ff9800;
   }
 
-  /* === Status badges === */
-  .status-badge {
-    display: inline-flex;
+  .server-metric-value.critical {
+    color: #f44336;
+  }
+
+  .server-metric-track {
+    height: 6px;
+    background: var(--divider-color, rgba(0, 0, 0, 0.08));
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .server-metric-fill {
+    height: 100%;
+    background: var(--primary-color, #03a9f4);
+    border-radius: 3px;
+    transition: width 0.4s ease;
+  }
+
+  .server-metric-fill.warning {
+    background: #ff9800;
+  }
+
+  .server-metric-fill.critical {
+    background: #f44336;
+  }
+
+  /* === Services grid === */
+  .services-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 12px;
+    padding: 12px 16px 16px;
+  }
+
+  .services-grid.compact {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+    padding: 8px 16px 12px;
+  }
+
+  /* === Service card - Mushroom style === */
+  .service-card {
+    position: relative;
+    background: var(--card-secondary-background-color, var(--secondary-background-color, #f5f5f5));
+    border-radius: 12px;
+    padding: 14px;
+    border-left: 4px solid var(--service-color, var(--primary-color, #03a9f4));
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.3s ease;
+    animation: card-fade-in 0.3s ease-out;
+  }
+
+  @keyframes card-fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .service-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  }
+
+  /* === Service header with icon circle === */
+  .service-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .service-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .service-icon-circle {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--service-color, var(--primary-color, #03a9f4)) 15%, transparent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .service-icon-circle ha-icon {
+    color: var(--service-color, var(--primary-color, #03a9f4));
+    width: 20px;
+    height: 20px;
+  }
+
+  .service-name {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--primary-text-color, #212121);
+    line-height: 1.2;
+  }
+
+  .service-subtitle {
+    font-size: 0.75rem;
+    color: var(--secondary-text-color, #757575);
+    margin-top: 2px;
+  }
+
+  /* === Status indicator === */
+  .status-indicator {
+    display: flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 12px;
-    border-radius: 16px;
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     font-weight: 500;
-    letter-spacing: 0.02em;
+    text-transform: capitalize;
+    padding: 3px 10px;
+    border-radius: 12px;
   }
 
-  .status-badge.running {
-    background: color-mix(in srgb, var(--primary-color, #03a9f4) 12%, transparent);
-    color: var(--primary-color, #03a9f4);
+  .status-indicator.running {
+    background: color-mix(in srgb, #4caf50 12%, transparent);
+    color: #4caf50;
   }
 
-  .status-badge.stopped {
+  .status-indicator.stopped {
     background: color-mix(in srgb, #f44336 12%, transparent);
     color: #f44336;
   }
 
-  .status-badge.restarting {
+  .status-indicator.restarting {
     background: color-mix(in srgb, #ff9800 12%, transparent);
     color: #ff9800;
   }
 
-  .status-badge.unknown {
+  .status-indicator.unknown {
     background: color-mix(in srgb, #9e9e9e 12%, transparent);
     color: #9e9e9e;
   }
@@ -70,90 +247,101 @@ export const cardStyles = css`
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    animation: pulse 2s ease-in-out infinite;
+    flex-shrink: 0;
   }
 
-  .status-dot.running { background: var(--primary-color, #03a9f4); }
-  .status-dot.stopped { background: #f44336; animation: none; }
-  .status-dot.restarting { background: #ff9800; }
-  .status-dot.unknown { background: #9e9e9e; animation: none; }
-
-  @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.4; }
+  .status-dot.running {
+    background: #4caf50;
+    animation: status-pulse 2s ease-in-out infinite;
   }
 
-  /* === Services grid === */
-  .services-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 12px;
+  .status-dot.stopped {
+    background: #f44336;
   }
 
-  /* === Service card === */
-  .service-card {
-    background: var(--card-background, var(--secondary-background-color, #ffffff));
-    border: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
-    border-radius: 12px;
-    padding: 14px;
-    transition: box-shadow 0.2s ease;
+  .status-dot.restarting {
+    background: #ff9800;
+    animation: status-pulse 1s ease-in-out infinite;
   }
 
-  .service-card:hover {
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  .status-dot.unknown {
+    background: #9e9e9e;
   }
 
-  .service-header {
-    display: flex;
+  @keyframes status-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.85); }
+  }
+
+  /* === Model badge === */
+  .model-badge {
+    display: inline-flex;
     align-items: center;
-    justify-content: space-between;
-    margin-bottom: 10px;
-  }
-
-  .service-name {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 1rem;
-    font-weight: 500;
-    color: var(--primary-text-color, #212121);
-  }
-
-  .service-icon {
-    font-size: 1.2rem;
-    color: var(--primary-color, #03a9f4);
-  }
-
-  .service-model {
-    font-size: 0.75rem;
+    gap: 4px;
+    font-size: 0.7rem;
     color: var(--secondary-text-color, #757575);
-    margin-top: 2px;
+    background: color-mix(in srgb, var(--primary-color, #03a9f4) 8%, transparent);
+    padding: 2px 8px;
+    border-radius: 8px;
+    margin-top: 8px;
   }
 
-  /* === Metrics bars === */
+  .model-badge ha-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* === Metrics container === */
   .metrics-container {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    margin: 12px 0;
+    margin: 10px 0;
   }
 
+  /* === Metric row - Mushroom gauge style === */
   .metric-row {
     display: flex;
     flex-direction: column;
     gap: 4px;
   }
 
-  .metric-label {
+  .metric-header {
     display: flex;
-    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
     font-size: 0.75rem;
+  }
+
+  .metric-icon-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+
+  .metric-icon-wrap ha-icon {
+    width: 24px;
+    height: 24px;
     color: var(--secondary-text-color, #757575);
   }
 
-  .metric-bar {
+  .metric-label {
+    min-width: 36px;
+    color: var(--secondary-text-color, #757575);
+  }
+
+  .metric-value {
+    margin-left: auto;
+    font-weight: 500;
+    color: var(--primary-text-color, #212121);
+  }
+
+  .metric-track {
     height: 6px;
-    background: var(--divider-color, rgba(0, 0, 0, 0.12));
+    background: var(--divider-color, rgba(0, 0, 0, 0.08));
     border-radius: 3px;
     overflow: hidden;
   }
@@ -161,85 +349,120 @@ export const cardStyles = css`
   .metric-fill {
     height: 100%;
     border-radius: 3px;
-    transition: width 0.5s ease;
+    transition: width 0.4s ease, background 0.3s ease;
   }
 
-  .metric-fill.gpu {
-    background: linear-gradient(90deg, #4caf50, #2196f3);
-  }
-
-  .metric-fill.memory {
-    background: linear-gradient(90deg, #2196f3, #9c27b0);
-  }
-
-  .metric-fill.cpu {
-    background: linear-gradient(90deg, #ff9800, #f44336);
+  .metric-fill.normal {
+    background: linear-gradient(90deg, var(--primary-color, #03a9f4), #4caf50);
   }
 
   .metric-fill.warning {
-    background: linear-gradient(90deg, #ff9800, #ff5722);
+    background: linear-gradient(90deg, var(--primary-color, #03a9f4), #ff9800);
   }
 
   .metric-fill.critical {
-    background: linear-gradient(90deg, #f44336, #b71c1c);
+    background: linear-gradient(90deg, #ff9800, #f44336);
   }
 
-  /* === Action buttons === */
-  .action-buttons {
-    display: flex;
-    gap: 8px;
-    margin-top: 12px;
-  }
-
-  .action-btn {
-    flex: 1;
+  /* === Info row (TPS, context) === */
+  .info-row {
     display: flex;
     align-items: center;
-    justify-content: center;
+    gap: 6px;
+    font-size: 0.75rem;
+    color: var(--secondary-text-color, #757575);
+    padding: 4px 0;
+  }
+
+  .info-row ha-icon {
+    width: 24px;
+    height: 24px;
+    color: var(--primary-color, #03a9f4);
+  }
+
+  .info-value {
+    font-weight: 500;
+    color: var(--primary-text-color, #212121);
+  }
+
+  /* === Info grid (multiple info items) === */
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 12px;
+    margin: 8px 0;
+  }
+
+  /* === Action buttons - Mushroom chip style === */
+  .service-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.08));
+  }
+
+  .action-chip {
+    display: flex;
+    align-items: center;
     gap: 4px;
-    padding: 8px 12px;
+    padding: 6px 12px;
     border: none;
-    border-radius: 8px;
-    font-size: 0.8rem;
+    border-radius: 16px;
+    font-size: 0.75rem;
     font-weight: 500;
     cursor: pointer;
     transition: all 0.2s ease;
-    color: white;
+    background: color-mix(in srgb, var(--primary-color, #03a9f4) 10%, transparent);
+    color: var(--primary-color, #03a9f4);
   }
 
-  .action-btn:active {
+  .action-chip:hover {
+    background: color-mix(in srgb, var(--primary-color, #03a9f4) 20%, transparent);
+    transform: scale(1.05);
+  }
+
+  .action-chip:active {
     transform: scale(0.95);
   }
 
-  .action-btn.start {
-    background: var(--primary-color, #03a9f4);
-  }
-
-  .action-btn.stop {
-    background: #f44336;
-  }
-
-  .action-btn.restart {
-    background: #ff9800;
-  }
-
-  .action-btn.logs {
-    background: #9e9e9e;
-  }
-
-  .action-btn:disabled {
-    opacity: 0.5;
+  .action-chip:disabled {
+    opacity: 0.4;
     cursor: not-allowed;
+    transform: none;
+  }
+
+  .action-chip.danger {
+    background: color-mix(in srgb, #f44336 10%, transparent);
+    color: #f44336;
+  }
+
+  .action-chip.danger:hover {
+    background: color-mix(in srgb, #f44336 20%, transparent);
+  }
+
+  .action-chip.warning {
+    background: color-mix(in srgb, #ff9800 10%, transparent);
+    color: #ff9800;
+  }
+
+  .action-chip.warning:hover {
+    background: color-mix(in srgb, #ff9800 20%, transparent);
   }
 
   /* === Uptime === */
-  .uptime {
-    font-size: 0.75rem;
-    color: var(--secondary-text-color, #757575);
-    margin-top: 8px;
+  .service-uptime {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
+    margin-top: 8px;
+    font-size: 0.75rem;
+    color: var(--secondary-text-color, #757575);
+  }
+
+  .service-uptime ha-icon {
+    width: 24px;
+    height: 24px;
   }
 
   /* === Loading state === */
@@ -270,19 +493,6 @@ export const cardStyles = css`
     color: var(--secondary-text-color, #757575);
   }
 
-  /* === Compact mode === */
-  .compact .services-grid {
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  }
-
-  .compact .service-card {
-    padding: 10px;
-  }
-
-  .compact .metrics-container {
-    margin: 8px 0;
-  }
-
   /* === Refresh button === */
   .refresh-btn {
     background: none;
@@ -291,7 +501,7 @@ export const cardStyles = css`
     padding: 4px;
     border-radius: 4px;
     color: var(--secondary-text-color, #757575);
-    transition: color 0.2s ease;
+    transition: color 0.2s ease, transform 0.3s ease;
   }
 
   .refresh-btn:hover {

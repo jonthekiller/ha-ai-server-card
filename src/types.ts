@@ -23,6 +23,22 @@ export interface SystemMetrics {
 }
 
 /**
+ * AI inference metrics
+ */
+export interface InferenceMetrics {
+  tokens_per_sec: number;
+  context_length: number;
+  max_context: number;
+  prompt_tokens: number;
+  generation_tokens: number;
+}
+
+/**
+ * Metric display type
+ */
+export type MetricType = 'gauge' | 'value' | 'rate' | 'info';
+
+/**
  * Service information
  */
 export interface ServiceInfo {
@@ -32,6 +48,7 @@ export interface ServiceInfo {
   model?: string;
   gpu_metrics?: GpuMetrics;
   system_metrics?: SystemMetrics;
+  inference_metrics?: InferenceMetrics;
   uptime?: string;
 }
 

@@ -4,13 +4,12 @@ A custom Home Assistant Lovelace card for managing AI inference servers. Monitor
 
 ![Version](https://img.shields.io/badge/version-1.0.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![HACS](https://img.shields.io/badge/HACS-Default-41BDF5)
 
 ## Features
 
 - **Service Status** — Real-time status badges (running, stopped, restarting)
-- **GPU Metrics** — VRAM usage with color-coded progress bars
-- **System Metrics** — CPU and RAM usage monitoring
+- **Server Metrics** — Shared GPU/RAM/temperature bars for multi-model setups
+- **Per-Service Metrics** — VRAM, temperature, TPS, context length per service
 - **Service Controls** — Start, stop, restart services with one click
 - **Mushroom Style** — Clean, modern design matching the Mushroom card ecosystem
 - **Configurable** — Custom refresh interval, compact mode, show/hide metrics
@@ -18,134 +17,145 @@ A custom Home Assistant Lovelace card for managing AI inference servers. Monitor
 
 ## Installation
 
-### HACS (Recommended)
-
-1. Add this repository as a custom repository in HACS
-2. Search for "AI Server Card" and install
-3. Restart Home Assistant
-4. Add the card to your dashboard
-
 ### Manual
 
-1. Download `dist/llm-server-card.js`
-2. Place it in `/www/` of your Home Assistant config
-3. Add the resource in **Settings → Devices & Services → Resources**
-4. Add the card to your dashboard
+1. Copy `dist/llm-server-card.js` to `/config/www/community/ha-ai-server-card/` on your HA instance
+2. Add the resource in **Settings → Devices & Services → Helpers → Resources** (or via UI: Dashboard → ⚙️ → Resources)
+   - URL: `/community/ha-ai-server-card/llm-server-card.js`
+   - Resource Type: `module`
+3. Add the card to your dashboard
 
-## Configuration
+## Quick Setup
 
-### YAML Configuration
+### 1. SSH Key
+
+Copy your SSH private key to HA so it can reach the AI server:
+
+```bash
+scp /path/to/ssh_key hassio@HA_IP:/config/ssh_ai_server
+ssh hassio@HA_IP "chmod 600 /config/ssh_ai_server"
+```
+
+### 2. Sensors & Commands
+
+Copy `sensors-ai-server.yaml` and `shell_command-ai-server.yaml` to `/config/` on HA, then:
+
+1. **Edit** both files: replace `192.168.1.XX`, `root`, `vllm` with your values
+2. **Include** in `configuration.yaml`:
+   ```yaml
+   sensor: !include sensors-ai-server.yaml
+   shell_command: !include shell_command-ai-server.yaml
+   ```
+3. **Restart** Home Assistant
+
+### 3. Card Configuration
 
 ```yaml
 type: custom:llm-server-card
-title: "AI Server"
 server:
-  name: "Inference Node"
-  ip: "192.168.1.100"
-  connection_type: shell_command
+  name: AI Server
+  ip: 192.168.1.100
+  metrics:  # Shared server-level metrics (displayed once)
+    gpu_entity: sensor.ai_gpu_usage
+    memory_entity: sensor.ai_uma_memory_usage
+    temperature_entity: sensor.ai_gpu_temperature
 services:
-  - name: "vLLM"
-    container: "vllm"
-    icon: "mdi:robot"
-    status_entity: "sensor.vllm_status"
-    model_entity: "sensor.vllm_model"
-    gpu_entity: "sensor.vllm_gpu_usage"
-    memory_entity: "sensor.vllm_memory_usage"
-    cpu_entity: "sensor.vllm_cpu_usage"
-    uptime_entity: "sensor.vllm_uptime"
-    start_service: "shell_command.vllm_start"
-    stop_service: "shell_command.vllm_stop"
-    restart_service: "shell_command.vllm_restart"
-    logs_service: "shell_command.vllm_logs"
-  - name: "Ollama"
-    container: "ollama"
-    status_entity: "sensor.ollama_status"
-    gpu_entity: "sensor.ollama_gpu_usage"
-    memory_entity: "sensor.ollama_memory_usage"
-    start_service: "shell_command.ollama_start"
-    stop_service: "shell_command.ollama_stop"
-    restart_service: "shell_command.ollama_restart"
+  - name: "Qwen3.6-27B"
+    status_entity: sensor.ai_vllm_status_27b
+    start_service: shell_command.vllm_27b_start
+    stop_service: shell_command.vllm_27b_stop
+    restart_service: shell_command.vllm_27b_restart
+  - name: "Qwen3.6-35B"
+    status_entity: sensor.ai_vllm_status_35b
+    start_service: shell_command.vllm_35b_start
+    stop_service: shell_command.vllm_35b_stop
+    restart_service: shell_command.vllm_35b_restart
 options:
-  show_gpu: true
-  show_memory: true
-  show_cpu: false
-  show_uptime: true
-  show_model: true
-  refresh_interval: 30
-  compact: false
+  refresh_interval: 15
 ```
 
-### Configuration Options
+## Configuration Options
+
+### Server
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `type` | string | — | `custom:llm-server-card` |
-| `title` | string | — | Card title (optional) |
-| `server` | object | — | Server configuration |
 | `server.name` | string | — | Server display name |
 | `server.ip` | string | — | Server IP address (optional) |
 | `server.connection_type` | string | `shell_command` | Connection type |
-| `services` | array | — | List of AI services |
+| `server.metrics` | object | — | Shared server-level metrics |
+| `server.metrics.gpu_entity` | string | — | GPU usage entity (%) |
+| `server.metrics.memory_entity` | string | — | Memory/VRAM usage entity (%) |
+| `server.metrics.temperature_entity` | string | — | Temperature entity (°C) |
+
+### Services
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
 | `services[].name` | string | — | Service display name |
 | `services[].container` | string | — | Docker container name |
 | `services[].icon` | string | auto | MDI icon name |
 | `services[].status_entity` | string | — | HA entity for status |
 | `services[].model_entity` | string | — | HA entity for current model |
 | `services[].gpu_entity` | string | — | HA entity for GPU usage (%) |
+| `services[].vram_entity` | string | — | HA entity for VRAM usage (MB) |
+| `services[].temperature_entity` | string | — | HA entity for GPU temp (°C) |
 | `services[].memory_entity` | string | — | HA entity for memory usage (%) |
 | `services[].cpu_entity` | string | — | HA entity for CPU usage (%) |
+| `services[].tps_entity` | string | — | HA entity for tokens/sec |
+| `services[].context_entity` | string | — | HA entity for context length |
 | `services[].uptime_entity` | string | — | HA entity for uptime |
 | `services[].start_service` | string | — | HA service to start |
 | `services[].stop_service` | string | — | HA service to stop |
 | `services[].restart_service` | string | — | HA service to restart |
 | `services[].logs_service` | string | — | HA service to show logs |
-| `options.show_gpu` | boolean | `true` | Show GPU metrics |
-| `options.show_memory` | boolean | `true` | Show memory metrics |
-| `options.show_cpu` | boolean | `false` | Show CPU metrics |
+
+### Display Options
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `options.show_gpu` | boolean | `true` | Show GPU usage |
+| `options.show_vram` | boolean | `true` | Show VRAM usage |
+| `options.show_temperature` | boolean | `true` | Show GPU temperature |
+| `options.show_memory` | boolean | `true` | Show memory usage |
+| `options.show_cpu` | boolean | `false` | Show CPU usage |
+| `options.show_tps` | boolean | `true` | Show tokens/sec |
+| `options.show_context` | boolean | `true` | Show context length |
 | `options.show_uptime` | boolean | `true` | Show uptime |
 | `options.show_model` | boolean | `true` | Show current model |
+| `options.show_actions` | boolean | `true` | Show action buttons |
 | `options.refresh_interval` | number | `30` | Auto-refresh interval (seconds) |
 | `options.compact` | boolean | `false` | Compact display mode |
 
-## Home Assistant Setup
+## DGX Spark (UMA) Notes
 
-### Shell Commands (SSH)
+DGX Spark uses **Unified Memory Architecture (UMA)** where CPU and GPU share a 128GB memory pool:
 
-Add to your `configuration.yaml` or `shell_command.yaml`:
-
-```yaml
-shell_command:
-  # vLLM
-  vllm_start: "ssh user@ai-server 'docker start vllm'"
-  vllm_stop: "ssh user@ai-server 'docker stop vllm'"
-  vllm_restart: "ssh user@ai-server 'docker restart vllm'"
-  vllm_status: "ssh user@ai-server 'docker inspect --format=\"{{.State.Status}}\" vllm'"
-  vllm_gpu: "ssh user@ai-server 'nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader'"
-
-  # Ollama
-  ollama_start: "ssh user@ai-server 'docker start ollama'"
-  ollama_stop: "ssh user@ai-server 'docker stop ollama'"
-  ollama_restart: "ssh user@ai-server 'docker restart ollama'"
-```
-
-### Sensors
-
-Create sensors to monitor your services:
-
-```yaml
-sensor:
+- `nvidia-smi --query-gpu=memory.used` returns `[N/A]` — use `free -m` instead
+- GPU usage and temperature work normally with `nvidia-smi`
+- Sensor example for UMA memory:
+  ```yaml
   - platform: command_line
-    name: "vLLM Status"
-    command: "ssh user@ai-server 'docker inspect --format=\"{{.State.Status}}\" vllm'"
-    scan_interval: 30
-
-  - platform: command_line
-    name: "vLLM GPU Usage"
-    command: "ssh user@ai-server 'nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader'"
-    scan_interval: 30
-    value_template: "{{ value.split(',')[0].strip() }}"
+    name: "Spark UMA Memory Usage"
+    command: >
+      ssh -i /config/ssh_key user@server
+      "free -m | awk 'NR==2{printf \"%.1f\", \$3/\$2*100}'"
     unit_of_measurement: "%"
-```
+  ```
+
+## Sensor Commands Reference
+
+| Sensor | Command | Interval |
+|--------|---------|----------|
+| GPU Usage | `nvidia-smi --query-gpu=utilization.gpu` | 15s |
+| VRAM Usage | `nvidia-smi --query-gpu=memory.used,memory.total` | 15s |
+| GPU Temp | `nvidia-smi --query-gpu=temperature.gpu` | 30s |
+| UMA Memory | `free -m \| awk 'NR==2{printf "%.1f", \$3/\$2*100}'` | 15s |
+| vLLM Status | `docker inspect --format='{{.State.Status}}' vllm` | 30s |
+| vLLM Model | `curl localhost:8000/v1/models \| jq` | 5min |
+| vLLM TPS | `curl localhost:8000/metrics` | 10s |
+| vLLM Context | `curl localhost:8000/v1/models \| jq` | 5min |
+| vLLM Uptime | `docker inspect --format='{{.State.StartedAt}}'` | 60s |
 
 ## Screenshots
 
@@ -158,17 +168,6 @@ sensor:
 - [ ] i18n (French, English)
 - [ ] Service logs viewer
 - [ ] Template support for custom metrics
-- [ ] Dark mode optimizations
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add some amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
 
 ## License
 

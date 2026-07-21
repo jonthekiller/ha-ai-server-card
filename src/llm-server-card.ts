@@ -1,13 +1,13 @@
 import { LitElement, html, css, TemplateResult, CSSResultGroup } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import { cardStyles } from './styles';
 import { CARD_NAME, CARD_VERSION, DEFAULT_REFRESH_INTERVAL } from './const';
 import {
   LlmServerCardConfig,
   ServiceConfig,
   ServerConfig,
+  ServerMetrics,
   DisplayOptions,
 } from './card-config';
 import { ServiceStatus } from './types';
@@ -16,6 +16,11 @@ import {
   getServiceIcon,
   isValidService,
   parseService,
+  formatGigabytes,
+  formatTemperature,
+  formatTPS,
+  formatContext,
+  getMetricColorClass,
 } from './helpers';
 
 declare global {
@@ -88,10 +93,15 @@ export class LlmServerCard extends LitElement {
       ...config,
       options: {
         show_gpu: true,
+        show_vram: true,
+        show_temperature: true,
         show_memory: true,
         show_cpu: false,
+        show_tps: true,
+        show_context: true,
         show_uptime: true,
         show_model: true,
+        show_actions: true,
         refresh_interval: DEFAULT_REFRESH_INTERVAL,
         compact: false,
         ...config.options,
@@ -103,7 +113,7 @@ export class LlmServerCard extends LitElement {
 
   public getCardSize(): number {
     if (!this._config) return 1;
-    return Math.max(2, this._config.services.length + 1);
+    return Math.max(3, this._config.services.length + 1);
   }
 
   protected render(): TemplateResult {
@@ -115,10 +125,70 @@ export class LlmServerCard extends LitElement {
 
     return html`
       <ha-card>
-        ${this._renderHeader(server, options)}
-        ${this._renderServices(services, options)}
+        ${this._renderHeader(server, options!)}
+        ${server.metrics ? this._renderServerMetrics(server.metrics) : ''}
+        ${this._renderServices(services, options!, !!server.metrics)}
       </ha-card>
     `;
+  }
+
+  private _renderServerMetric(
+    icon: string,
+    label: string,
+    value: string,
+    fillPct: number,
+    colorClass: string
+  ) {
+    return html`
+      <div class="server-metric-item">
+        <div class="server-metric-header">
+          <span class="server-metric-icon">
+            <ha-icon icon="${icon}"></ha-icon>
+          </span>
+          <span class="server-metric-label">${label}</span>
+          <span class="server-metric-value ${colorClass}">${value}</span>
+        </div>
+        <div class="server-metric-track">
+          <div class="server-metric-fill ${colorClass}" style="width: ${fillPct}%"></div>
+        </div>
+      </div>
+    `;
+  }
+
+  private _renderServerMetrics(metrics: ServerMetrics) {
+    const items: TemplateResult[] = [];
+
+    if (metrics.gpu_entity) {
+      const entity = this.hass?.states[metrics.gpu_entity];
+      if (entity) {
+        const val = parseFloat(entity.state) || 0;
+        const cls = getMetricColorClass(val);
+        items.push(this._renderServerMetric('mdi:chip', 'GPU', `${Math.round(val)}%`, Math.min(100, val), cls));
+      }
+    }
+
+    if (metrics.memory_entity) {
+      const entity = this.hass?.states[metrics.memory_entity];
+      if (entity) {
+        const val = parseFloat(entity.state) || 0;
+        const cls = getMetricColorClass(val);
+        items.push(this._renderServerMetric('mdi:memory', 'RAM', `${Math.round(val)}%`, Math.min(100, val), cls));
+      }
+    }
+
+    if (metrics.temperature_entity) {
+      const entity = this.hass?.states[metrics.temperature_entity];
+      if (entity) {
+        const temp = parseFloat(entity.state) || 0;
+        const pct = Math.min(100, (temp / 100) * 100);
+        const cls = getMetricColorClass(pct);
+        items.push(this._renderServerMetric('mdi:thermometer', 'Temp', `${Math.round(temp)}°C`, pct, cls));
+      }
+    }
+
+    if (items.length === 0) return html``;
+
+    return html`<div class="server-metrics-grid">${items}</div>`;
   }
 
   private _renderHeader(server: ServerConfig, options: DisplayOptions) {
@@ -128,8 +198,8 @@ export class LlmServerCard extends LitElement {
           <ha-icon icon="mdi:server"></ha-icon>
           <span>${server.name}</span>
         </div>
-        <div style="display: flex; align-items: center; gap: 8px;">
-          ${server.ip ? html`<span style="font-size: 0.8rem; color: var(--secondary-text-color);">${server.ip}</span>` : ''}
+        <div class="header-meta">
+          ${server.ip ? html`<span>${server.ip}</span>` : ''}
           <button
             class="refresh-btn ${this._refreshing ? 'spinning' : ''}"
             @click=${this._handleRefresh}
@@ -142,7 +212,7 @@ export class LlmServerCard extends LitElement {
     `;
   }
 
-  private _renderServices(services: ServiceConfig[], options: DisplayOptions) {
+  private _renderServices(services: ServiceConfig[], options: DisplayOptions, hasServerMetrics: boolean = false) {
     if (!services.length) {
       return html`
         <div class="empty-state">
@@ -153,50 +223,45 @@ export class LlmServerCard extends LitElement {
     }
 
     return html`
-      <div class="services-grid ${classMap({ compact: options.compact })}">
-        ${services.map((service) => this._renderServiceCard(service, options))}
+      <div class="services-grid ${classMap({ compact: !!options.compact })}">
+        ${services.map((service) => this._renderServiceCard(service, options, hasServerMetrics))}
       </div>
     `;
   }
 
-  private _renderServiceCard(service: ServiceConfig, options: DisplayOptions) {
+  private _renderServiceCard(service: ServiceConfig, options: DisplayOptions, hasServerMetrics: boolean = false) {
     const status = this._getServiceStatus(service);
     const icon = service.icon || getServiceIcon(service.name);
+    const model = options.show_model && service.model_entity
+      ? this.hass?.states[service.model_entity]?.state
+      : undefined;
 
     return html`
       <div class="service-card" style="--service-color: ${service.color || 'var(--primary-color)'}">
         <div class="service-header">
-          <div class="service-name">
-            <ha-icon icon="${icon}"></ha-icon>
-            <span>${service.name}</span>
+          <div class="service-title">
+            <div class="service-icon-circle">
+              <ha-icon icon="${icon}"></ha-icon>
+            </div>
+            <div>
+              <div class="service-name">${service.name}</div>
+              ${model ? html`<div class="service-subtitle">${model}</div>` : ''}
+            </div>
           </div>
-          <div class="service-status" title="${status}">
-            <span class="status-badge ${status}">
-              ${getStatusIcon(status)} ${status}
-            </span>
+          <div class="status-indicator ${status}" title="${status}">
+            <span class="status-dot ${status}"></span>
+            <span>${status}</span>
           </div>
         </div>
 
-        ${options.show_model && service.model_entity
-          ? html`<div class="service-model">
-              <ha-icon icon="mdi:brain" style="width: 12px; height: 12px;"></ha-icon>
-              ${this.hass?.states[service.model_entity]?.state || '—'}
-            </div>`
-          : ''}
+        ${!hasServerMetrics ? this._renderMetrics(service, options) : ''}
 
-        ${this._renderMetrics(service, options)}
-
-        <div class="service-actions">
-          ${this._renderAction('start', service.start_service, 'mdi:play', status === 'running')}
-          ${this._renderAction('stop', service.stop_service, 'mdi:stop', status === 'stopped')}
-          ${this._renderAction('restart', service.restart_service, 'mdi:restart', false)}
-          ${this._renderAction('logs', service.logs_service, 'mdi:text-box', false)}
-        </div>
+        ${options.show_actions !== false ? this._renderActions(service, status) : ''}
 
         ${options.show_uptime && service.uptime_entity
           ? html`<div class="service-uptime">
-              <ha-icon icon="mdi:clock-outline" style="width: 12px; height: 12px;"></ha-icon>
-              ${this.hass?.states[service.uptime_entity]?.state || '—'}
+              <ha-icon icon="mdi:clock-outline"></ha-icon>
+              <span>${this.hass?.states[service.uptime_entity]?.state || '—'}</span>
             </div>`
           : ''}
       </div>
@@ -204,67 +269,82 @@ export class LlmServerCard extends LitElement {
   }
 
   private _renderMetrics(service: ServiceConfig, options: DisplayOptions) {
-    const metrics = [];
+    const metrics: TemplateResult[] = [];
 
+    // GPU usage
     if (options.show_gpu && service.gpu_entity) {
       const entity = this.hass?.states[service.gpu_entity];
       if (entity) {
+        metrics.push(this._renderMetricBar('GPU', 'mdi:chip', parseFloat(entity.state) || 0));
+      }
+    }
+
+    // VRAM usage
+    if (options.show_vram && service.vram_entity) {
+      const entity = this.hass?.states[service.vram_entity];
+      if (entity) {
+        const val = parseFloat(entity.state) || 0;
+        const total = (entity.attributes?.total as number) || 0;
+        const pct = total > 0 ? (val / total) * 100 : 0;
         metrics.push(html`
-          <div class="metric-bar">
-            <span class="metric-label">
-              <ha-icon icon="mdi:chip" style="width: 12px; height: 12px;"></ha-icon>
-              GPU
-            </span>
-            <div class="metric-track">
-              <div
-                class="metric-fill ${this._getMetricClass(entity.state)}"
-                style="width: ${Math.min(100, entity.state)}%"
-              ></div>
-            </div>
-            <span class="metric-value">${entity.state}%</span>
-          </div>
+          ${this._renderMetricBar('VRAM', 'mdi:memory', pct)}
+          <div class="metric-detail">${formatGigabytes(val)} / ${formatGigabytes(total)}</div>
         `);
       }
     }
 
+    // Temperature
+    if (options.show_temperature && service.temperature_entity) {
+      const entity = this.hass?.states[service.temperature_entity];
+      if (entity) {
+        const temp = parseFloat(entity.state) || 0;
+        const pct = Math.min(100, (temp / 100) * 100);
+        metrics.push(this._renderMetricBar('Temp', 'mdi:thermometer', pct, `${Math.round(temp)}°C`));
+      }
+    }
+
+    // Memory usage
     if (options.show_memory && service.memory_entity) {
       const entity = this.hass?.states[service.memory_entity];
       if (entity) {
+        metrics.push(this._renderMetricBar('RAM', 'mdi:memory', parseFloat(entity.state) || 0));
+      }
+    }
+
+    // CPU usage
+    if (options.show_cpu && service.cpu_entity) {
+      const entity = this.hass?.states[service.cpu_entity];
+      if (entity) {
+        metrics.push(this._renderMetricBar('CPU', 'mdi:cpu-64-bit', parseFloat(entity.state) || 0));
+      }
+    }
+
+    // Tokens per second
+    if (options.show_tps && service.tps_entity) {
+      const entity = this.hass?.states[service.tps_entity];
+      if (entity) {
         metrics.push(html`
-          <div class="metric-bar">
-            <span class="metric-label">
-              <ha-icon icon="mdi:memory" style="width: 12px; height: 12px;"></ha-icon>
-              RAM
+          <div class="metric-row metric-value-row">
+            <span class="metric-icon-wrap">
+              <ha-icon icon="mdi:speedometer"></ha-icon>
             </span>
-            <div class="metric-track">
-              <div
-                class="metric-fill ${this._getMetricClass(entity.state)}"
-                style="width: ${Math.min(100, entity.state)}%"
-              ></div>
-            </div>
-            <span class="metric-value">${entity.state}%</span>
+            <span class="metric-label">TPS</span>
+            <span class="metric-value">${formatTPS(parseFloat(entity.state) || 0)}</span>
           </div>
         `);
       }
     }
 
-    if (options.show_cpu && service.cpu_entity) {
-      const entity = this.hass?.states[service.cpu_entity];
+    // Context length
+    if (options.show_context && service.context_entity) {
+      const entity = this.hass?.states[service.context_entity];
       if (entity) {
+        const current = parseInt(entity.state) || 0;
+        const max = (entity.attributes?.max_context as number) || 8192;
+        const pct = (current / max) * 100;
         metrics.push(html`
-          <div class="metric-bar">
-            <span class="metric-label">
-              <ha-icon icon="mdi:cpu-64-bit" style="width: 12px; height: 12px;"></ha-icon>
-              CPU
-            </span>
-            <div class="metric-track">
-              <div
-                class="metric-fill ${this._getMetricClass(entity.state)}"
-                style="width: ${Math.min(100, entity.state)}%"
-              ></div>
-            </div>
-            <span class="metric-value">${entity.state}%</span>
-          </div>
+          ${this._renderMetricBar('Ctx', 'mdi:text-box', pct)}
+          <div class="metric-detail">${formatContext(current, max)}</div>
         `);
       }
     }
@@ -274,26 +354,70 @@ export class LlmServerCard extends LitElement {
     return html`<div class="metrics-container">${metrics}</div>`;
   }
 
-  private _renderAction(
-    action: string,
-    service: string | undefined,
-    icon: string,
-    disabled: boolean
-  ) {
-    if (!isValidService(service)) return html``;
-
-    const labels: Record<string, string> = {
-      start: 'Start',
-      stop: 'Stop',
-      restart: 'Restart',
-      logs: 'Logs',
-    };
+  private _renderMetricBar(label: string, icon: string, value: number, displayValue?: string) {
+    const colorClass = getMetricColorClass(value);
+    const clamped = Math.min(100, Math.max(0, value));
+    const display = displayValue ?? `${Math.round(value)}%`;
 
     return html`
+      <div class="metric-row">
+        <div class="metric-header">
+          <span class="metric-icon-wrap">
+            <ha-icon icon="${icon}"></ha-icon>
+          </span>
+          <span class="metric-label">${label}</span>
+          <span class="metric-value ${colorClass}">${display}</span>
+        </div>
+        <div class="metric-track">
+          <div
+            class="metric-fill ${colorClass}"
+            style="width: ${clamped}%"
+          ></div>
+        </div>
+      </div>
+    `;
+  }
+
+  private _renderActions(service: ServiceConfig, status: ServiceStatus) {
+    const actions: TemplateResult[] = [];
+
+    if (service.start_service) {
+      actions.push(this._renderActionButton(
+        'Start', 'mdi:play', service.start_service, status === 'running'
+      ));
+    }
+    if (service.stop_service) {
+      actions.push(this._renderActionButton(
+        'Stop', 'mdi:stop', service.stop_service, status === 'stopped'
+      ));
+    }
+    if (service.restart_service) {
+      actions.push(this._renderActionButton(
+        'Restart', 'mdi:restart', service.restart_service, false
+      ));
+    }
+    if (service.logs_service) {
+      actions.push(this._renderActionButton(
+        'Logs', 'mdi:text-box', service.logs_service, false
+      ));
+    }
+
+    if (actions.length === 0) return html``;
+
+    return html`<div class="service-actions">${actions}</div>`;
+  }
+
+private _renderActionButton(
+    label: string,
+    icon: string,
+    service: string,
+    disabled: boolean
+  ) {
+    return html`
       <ha-icon-button
-        .label="${labels[action]}"
+        .label="${label}"
         .disabled=${disabled}
-        @click=${() => this._handleAction(action, service)}
+        @click=${() => this._handleAction(label, service)}
       >
         <ha-icon icon="${icon}"></ha-icon>
       </ha-icon-button>
@@ -306,17 +430,10 @@ export class LlmServerCard extends LitElement {
     if (!entity) return 'unknown';
 
     const lower = entity.state.toLowerCase();
-    if (lower.includes('running') || lower === 'on') return 'running';
-    if (lower.includes('stopped') || lower.includes('exited') || lower === 'off') return 'stopped';
-    if (lower.includes('restarting') || lower.includes('created')) return 'restarting';
+    if (lower.includes('running') || lower === 'on' || lower === 'ready') return 'running';
+    if (lower.includes('stopped') || lower.includes('exited') || lower === 'off' || lower === 'down') return 'stopped';
+    if (lower.includes('restarting') || lower.includes('created') || lower === 'starting') return 'restarting';
     return 'unknown';
-  }
-
-  private _getMetricClass(value: string): string {
-    const num = parseFloat(value);
-    if (num >= 90) return 'critical';
-    if (num >= 75) return 'warning';
-    return '';
   }
 
   private async _handleAction(action: string, service: string): Promise<void> {
@@ -331,15 +448,8 @@ export class LlmServerCard extends LitElement {
 
   private async _handleRefresh(): Promise<void> {
     this._refreshing = true;
-    // Force HA to re-fetch entity states
     await new Promise((resolve) => setTimeout(resolve, 500));
     this._refreshing = false;
-    // Trigger re-render by requesting hass update
-    this.updateComplete.then(() => {
-      if (this.hass) {
-        // The hass object will be updated by HA automatically
-      }
-    });
   }
 
   private _setupRefresh(): void {
@@ -356,13 +466,12 @@ export class LlmServerCard extends LitElement {
   }
 
   protected updated(): void {
-    // Setup refresh when config changes
     if (this._config) {
       this._setupRefresh();
     }
   }
 
-  protected disconnectedCallback(): void {
+  disconnectedCallback(): void {
     super.disconnectedCallback();
     if (this._refreshInterval) {
       clearInterval(this._refreshInterval);
@@ -373,166 +482,38 @@ export class LlmServerCard extends LitElement {
     return [
       cardStyles,
       css`
-        /* === Services grid === */
-        .services-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-          gap: 12px;
-        }
-
-        /* === Service card === */
-        .service-card {
-          background: var(--card-background-color, var(--secondary-background-color, #ffffff));
-          border-radius: 12px;
-          padding: 14px;
-          border: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
-          transition: box-shadow 0.2s ease;
-        }
-
-        .service-card:hover {
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-        }
-
-        /* === Service header === */
-        .service-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 8px;
-        }
-
-        .service-name {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          font-weight: 500;
-          font-size: 0.95rem;
-          color: var(--primary-text-color, #212121);
-        }
-
-        /* === Status badge === */
-        .status-badge {
-          display: inline-flex;
-          align-items: center;
-          gap: 4px;
-          padding: 2px 8px;
-          border-radius: 12px;
+        /* === Overrides & card-specific === */
+        .metric-detail {
           font-size: 0.7rem;
-          font-weight: 500;
-          text-transform: capitalize;
-        }
-
-        .status-badge.running {
-          background: rgba(76, 175, 80, 0.15);
-          color: #4caf50;
-        }
-
-        .status-badge.stopped {
-          background: rgba(244, 67, 54, 0.15);
-          color: #f44336;
-        }
-
-        .status-badge.restarting {
-          background: rgba(255, 152, 0, 0.15);
-          color: #ff9800;
-        }
-
-        .status-badge.unknown {
-          background: rgba(158, 158, 158, 0.15);
-          color: #9e9e9e;
-        }
-
-        /* === Service model === */
-        .service-model {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          font-size: 0.8rem;
           color: var(--secondary-text-color, #757575);
-          margin-bottom: 8px;
+          text-align: right;
+          margin-top: -2px;
         }
 
-        /* === Metrics === */
-        .metrics-container {
-          display: flex;
-          flex-direction: column;
-          gap: 6px;
-          margin: 10px 0;
-        }
-
-        .metric-bar {
-          display: flex;
+        .metric-value-row {
+          flex-direction: row;
           align-items: center;
           gap: 8px;
-          font-size: 0.75rem;
         }
 
-        .metric-label {
-          display: flex;
-          align-items: center;
-          gap: 4px;
-          min-width: 36px;
-          color: var(--secondary-text-color, #757575);
-        }
-
-        .metric-track {
-          flex: 1;
-          height: 6px;
-          background: var(--divider-color, rgba(0, 0, 0, 0.12));
-          border-radius: 3px;
-          overflow: hidden;
-        }
-
-        .metric-fill {
-          height: 100%;
-          background: var(--primary-color, #03a9f4);
-          border-radius: 3px;
-          transition: width 0.3s ease;
-        }
-
-        .metric-fill.warning {
-          background: #ff9800;
-        }
-
-        .metric-fill.critical {
-          background: #f44336;
-        }
-
-        .metric-value {
-          min-width: 32px;
-          text-align: right;
-          color: var(--secondary-text-color, #757575);
-        }
-
-        /* === Actions === */
-        .service-actions {
-          display: flex;
-          gap: 4px;
-          margin-top: 8px;
-        }
-
+        /* === Action buttons === */
         .service-actions ha-icon-button {
-          --mdc-icon-button-size: 32px;
+          --mdc-icon-button-size: 36px;
           color: var(--secondary-text-color, #757575);
         }
 
-        .service-actions ha-icon-button:hover {
+        .service-actions ha-icon-button ha-icon {
+          width: 24px;
+          height: 24px;
+        }
+
+        .service-actions ha-icon-button:hover:not([disabled]) {
           color: var(--primary-color, #03a9f4);
         }
 
         .service-actions ha-icon-button[disabled] {
           opacity: 0.3;
           pointer-events: none;
-        }
-
-        /* === Uptime === */
-        .service-uptime {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          margin-top: 8px;
-          font-size: 0.75rem;
-          color: var(--secondary-text-color, #757575);
         }
       `,
     ];

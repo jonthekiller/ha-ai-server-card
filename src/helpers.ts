@@ -21,6 +21,34 @@ export function formatBytes(bytes: number): string {
 }
 
 /**
+ * Format gigabytes
+ */
+export function formatGigabytes(bytes: number): string {
+  return formatBytes(bytes * 1024 * 1024);
+}
+
+/**
+ * Format temperature with °C
+ */
+export function formatTemperature(celsius: number): string {
+  return `${Math.round(celsius)}°C`;
+}
+
+/**
+ * Format tokens per second
+ */
+export function formatTPS(value: number): string {
+  return `${Math.round(value)} tok/s`;
+}
+
+/**
+ * Format context length
+ */
+export function formatContext(current: number, max: number): string {
+  return `${current.toLocaleString()} / ${max.toLocaleString()}`;
+}
+
+/**
  * Format uptime string
  */
 export function formatUptime(seconds: number): string {
@@ -39,10 +67,10 @@ export function formatUptime(seconds: number): string {
  */
 export function getStatusIcon(status: ServiceStatus): string {
   switch (status) {
-    case 'running': return '🟢';
-    case 'stopped': return '🔴';
-    case 'restarting': return '🟡';
-    default: return '⚪';
+    case 'running': return 'mdi:check-circle';
+    case 'stopped': return 'mdi:cancel';
+    case 'restarting': return 'mdi:refresh';
+    default: return 'mdi:help-circle';
   }
 }
 
@@ -94,6 +122,6 @@ export function isValidService(service: string | undefined): boolean {
  * Parse service string to domain and service name
  */
 export function parseService(service: string): { domain: string; service: string } {
-  const [domain, service] = service.split('.');
-  return { domain, service };
+  const [domain, svc] = service.split('.');
+  return { domain, service: svc };
 }
