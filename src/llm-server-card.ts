@@ -419,11 +419,14 @@ export class LlmServerCard extends LitElement {
     if (!entity || entity.state === 'unavailable') return html``;
 
     const attrs = entity.attributes;
-    const running = attrs.running ?? 0;
-    const waiting = attrs.waiting ?? 0;
-    const ttft = parseFloat(attrs.ttft) ?? 0;
-    const cache = parseFloat(attrs.cache) ?? 0;
-    const tokens = parseInt(attrs.tokens) ?? 0;
+    const running = parseInt(attrs.running) || 0;
+    const waiting = parseInt(attrs.waiting) || 0;
+    const ttft = parseFloat(attrs.ttft) || 0;
+    const cache = parseFloat(attrs.cache) || 0;
+    const tokens = parseInt(attrs.tokens) || 0;
+
+    // Don't render if no valid data
+    if (!running && !waiting && !ttft && !cache && !tokens) return html``;
 
     const ttftPct = Math.min(100, (ttft / 2000) * 100);
     const ttftColor = getMetricColorClass(ttftPct);

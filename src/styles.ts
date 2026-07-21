@@ -381,6 +381,11 @@ export const cardStyles = css`
     flex-shrink: 0;
   }
 
+  .perf-info .perf-label {
+    color: var(--secondary-text-color, #757575);
+    font-size: 0.75rem;
+  }
+
   .perf-info.warning ha-icon {
     color: #ff9800;
   }
