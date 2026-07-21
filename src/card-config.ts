@@ -22,6 +22,8 @@ export interface ServiceConfig {
   // Info
   model_entity?: string;
   uptime_entity?: string;
+  // vLLM performance metrics (single JSON sensor)
+  metrics_entity?: string;
   // Actions
   start_service?: string;     // e.g., "shell_command.vllm_start"
   stop_service?: string;      // e.g., "shell_command.vllm_stop"

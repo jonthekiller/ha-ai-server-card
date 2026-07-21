@@ -347,6 +347,58 @@ export const cardStyles = css`
     margin: 10px 0;
   }
 
+  /* === Performance section === */
+  .perf-section {
+    margin: 10px 0 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.08));
+  }
+
+  .perf-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .perf-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.75rem;
+    padding: 6px 8px;
+    background: color-mix(in srgb, var(--primary-color, #03a9f4) 6%, transparent);
+    border-radius: 8px;
+  }
+
+  .perf-info.warning {
+    background: color-mix(in srgb, #ff9800 12%, transparent);
+  }
+
+  .perf-info ha-icon {
+    width: 16px;
+    height: 16px;
+    color: var(--primary-color, #03a9f4);
+    flex-shrink: 0;
+  }
+
+  .perf-info.warning ha-icon {
+    color: #ff9800;
+  }
+
+  .perf-label {
+    color: var(--secondary-text-color, #757575);
+  }
+
+  .perf-value {
+    margin-left: auto;
+    font-weight: 600;
+    color: var(--primary-text-color, #212121);
+  }
+
+  .perf-bar {
+    grid-column: 1 / -1;
+  }
+
   /* === Metric row - Mushroom gauge style === */
   .metric-row {
     display: flex;

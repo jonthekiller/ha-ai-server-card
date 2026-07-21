@@ -287,6 +287,7 @@ export class LlmServerCard extends LitElement {
 
         <div class="service-body ${expanded ? 'expanded' : ''}">
           ${!hasServerMetrics ? this._renderMetrics(service, options) : ''}
+          ${this._renderPerformance(service)}
           ${options.show_actions !== false ? this._renderActions(service, status) : ''}
           ${options.show_uptime && service.uptime_entity
             ? html`<div class="service-uptime">
@@ -407,6 +408,59 @@ export class LlmServerCard extends LitElement {
             class="metric-fill ${colorClass}"
             style="width: ${clamped}%"
           ></div>
+        </div>
+      </div>
+    `;
+  }
+
+  private _renderPerformance(service: ServiceConfig) {
+    if (!service.metrics_entity || !this.hass) return html``;
+    const entity = this.hass.states[service.metrics_entity];
+    if (!entity || entity.state === 'unavailable') return html``;
+
+    const attrs = entity.attributes;
+    const running = attrs.running ?? 0;
+    const waiting = attrs.waiting ?? 0;
+    const ttft = parseFloat(attrs.ttft) ?? 0;
+    const cache = parseFloat(attrs.cache) ?? 0;
+    const tokens = parseInt(attrs.tokens) ?? 0;
+
+    const ttftPct = Math.min(100, (ttft / 2000) * 100);
+    const ttftColor = getMetricColorClass(ttftPct);
+
+    return html`
+      <div class="perf-section">
+        <div class="perf-grid">
+          <div class="perf-info">
+            <ha-icon icon="mdi:play-circle"></ha-icon>
+            <span class="perf-label">Running</span>
+            <span class="perf-value">${running}</span>
+          </div>
+          <div class="perf-info ${waiting > 0 ? 'warning' : ''}">
+            <ha-icon icon="mdi:clock-outline"></ha-icon>
+            <span class="perf-label">Waiting</span>
+            <span class="perf-value">${waiting}</span>
+          </div>
+          <div class="perf-info">
+            <ha-icon icon="mdi:speedometer"></ha-icon>
+            <span class="perf-label">Tok/Iter</span>
+            <span class="perf-value">${tokens}</span>
+          </div>
+        </div>
+        <div class="metric-row">
+          <div class="metric-header">
+            <span class="metric-icon-wrap">
+              <ha-icon icon="mdi:lightning-bolt"></ha-icon>
+            </span>
+            <span class="metric-label">TTFT</span>
+            <span class="metric-value ${ttftColor}">${Math.round(ttft)}ms</span>
+          </div>
+          <div class="metric-track">
+            <div class="metric-fill ${ttftColor}" style="width: ${ttftPct}%"></div>
+          </div>
+        </div>
+        <div class="metric-row">
+          ${this._renderMetricBar('Cache', 'mdi:database', cache)}
         </div>
       </div>
     `;

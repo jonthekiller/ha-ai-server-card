@@ -107,6 +107,7 @@ options:
 | `services[].cpu_entity` | string | — | HA entity for CPU usage (%) |
 | `services[].tps_entity` | string | — | HA entity for tokens/sec |
 | `services[].context_entity` | string | — | HA entity for context length |
+| `services[].metrics_entity` | string | — | HA entity for vLLM performance (JSON: running, waiting, ttft, cache, tokens) |
 | `services[].uptime_entity` | string | — | HA entity for uptime |
 | `services[].start_service` | string | — | HA service to start |
 | `services[].stop_service` | string | — | HA service to stop |
@@ -159,6 +160,52 @@ DGX Spark uses **Unified Memory Architecture (UMA)** where CPU and GPU share a 1
 | vLLM TPS | `curl localhost:8000/metrics` | 10s |
 | vLLM Context | `curl localhost:8000/v1/models \| jq` | 5min |
 | vLLM Uptime | `docker inspect --format='{{.State.StartedAt}}'` | 60s |
+
+## vLLM Performance Metrics (JSON Sensor)
+
+A single sensor can capture all vLLM performance metrics for one model:
+
+```yaml
+- platform: command_line
+  name: "vLLM 27B Metrics"
+  command: >
+    ssh -i /config/ssh_key user@server "
+    curl -s localhost:8000/metrics | grep 'model_name=Qwen3.6-27B' | awk '
+    BEGIN { r=0; w=0; s=0; n=0; c=0; k=0 }
+    /num_requests_running/ { r=\$2 }
+    /num_requests_waiting/ { w=\$2 }
+    /time_to_first_token_seconds_sum/ { s=\$2 }
+    /time_to_first_token_seconds_count/ { n=\$2 }
+    /gpu_cache_usage_perc/ { c=\$2*100 }
+    /iteration_tokens_total_sum/ { k=\$2 }
+    END { t=(n>0?s/n*1000:0); printf \"{\\\"running\\\":%s,\\\"waiting\\\":%s,\\\"ttft\\\":%.0f,\\\"cache\\\":%.1f,\\\"tokens\\\":%s}\n\", r, w, t, c, k }'
+    "
+  json_attributes:
+    - running
+    - waiting
+    - ttft
+    - cache
+    - tokens
+  scan_interval: 15
+  value_template: "{{ value_json.running | default(0) }}"
+```
+
+**Output:** `{"running":3,"waiting":0,"ttft":450,"cache":72.5,"tokens":256}`
+
+**Card config:**
+```yaml
+services:
+  - name: "Qwen3.6-27B"
+    status_entity: sensor.spark_qwen3_6_27b_status
+    metrics_entity: sensor.vllm_27b_metrics
+```
+
+The card displays:
+- **Running** — concurrent requests
+- **Waiting** — queue depth (orange if > 0)
+- **TTFT** — Time to First Token (ms, bar 0-2000ms)
+- **KV Cache** — cache usage (%)
+- **Tok/Iter** — tokens per iteration
 
 ## Screenshots
 
