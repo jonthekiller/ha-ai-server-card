@@ -55,6 +55,8 @@ export class LlmServerCard extends LitElement {
   private _refreshInterval?: number;
   private _pendingStatuses = new Map<string, { status: ServiceStatus; timer: number }>();
   private _expandedServices = new Map<string, boolean>();
+  private _changedServices = new Set<string>();
+  private _previousServiceStatuses = new Map<string, ServiceStatus>();
 
   public static async getConfigElement(): Promise<HTMLElement> {
     await import('./llm-server-card-editor');
@@ -277,7 +279,7 @@ export class LlmServerCard extends LitElement {
             </div>
           </div>
           <div class="service-header-right">
-            <div class="status-indicator ${status}" title="${status}">
+            <div class="status-indicator ${status}${this._changedServices.has(service.name) ? ' flash' : ''}">
               <span class="status-dot ${status}"></span>
               <span>${status}</span>
             </div>
@@ -625,6 +627,19 @@ if (service.start_service) {
   }
 
   protected updated(): void {
+    // Detect status changes for flash animation
+    if (this._config && this.hass) {
+      const changed = new Set<string>();
+      for (const service of this._config.services) {
+        const currentStatus = this._getServiceStatus(service);
+        const prevStatus = this._previousServiceStatuses.get(service.name);
+        if (prevStatus !== undefined && prevStatus !== currentStatus) {
+          changed.add(service.name);
+        }
+        this._previousServiceStatuses.set(service.name, currentStatus);
+      }
+      this._changedServices = changed;
+    }
     if (this._config) {
       this._setupRefresh();
     }

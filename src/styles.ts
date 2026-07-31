@@ -200,16 +200,21 @@ export const cardStyles = css`
     transform: rotate(180deg);
   }
 
-  /* === Service body (expand/collapse) === */
+  /* === Service body (expand/collapse) — grid-template-rows === */
   .service-body {
+    display: grid;
+    grid-template-rows: 0fr;
     overflow: hidden;
-    max-height: 0;
-    transition: max-height 0.3s ease, opacity 0.2s ease;
     opacity: 0;
+    transition: grid-template-rows 0.35s ease, opacity 0.25s ease;
+  }
+
+  .service-body > * {
+    min-height: 0;
   }
 
   .service-body.expanded {
-    max-height: 600px;
+    grid-template-rows: 1fr;
     opacity: 1;
   }
 
@@ -259,6 +264,19 @@ export const cardStyles = css`
     text-transform: capitalize;
     padding: 3px 10px;
     border-radius: 12px;
+    transition: background 0.3s ease, transform 0.3s ease;
+  }
+
+  .status-indicator.flash {
+    animation: status-flash 0.6s ease-out;
+  }
+
+  @keyframes status-flash {
+    0% { transform: scale(1); }
+    15% { transform: scale(1.25); }
+    40% { transform: scale(0.95); }
+    70% { transform: scale(1.05); }
+    100% { transform: scale(1); }
   }
 
   .status-indicator.running {
@@ -296,6 +314,7 @@ export const cardStyles = css`
   .status-dot.running {
     background: #4caf50;
     animation: status-pulse 2s ease-in-out infinite;
+    box-shadow: 0 0 6px color-mix(in srgb, #4caf50 60%, transparent);
   }
 
   .status-dot.stopped {
@@ -454,7 +473,7 @@ export const cardStyles = css`
   .metric-fill {
     height: 100%;
     border-radius: 3px;
-    transition: width 0.4s ease, background 0.3s ease;
+    transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1), background 0.4s ease;
   }
 
   .metric-fill.normal {
