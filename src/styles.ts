@@ -32,12 +32,14 @@ export const cardStyles = css`
   }
 
   .header-title ha-icon {
-    color: var(--primary-color, #03a9f4);
-    width: 24px;
-    height: 24px;
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
+    color: var(--primary-color, #03a9f4);
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+    flex-shrink: 0;
   }
 
   .header-meta {
@@ -76,18 +78,22 @@ export const cardStyles = css`
     font-size: 0.75rem;
   }
 
-.server-metric-icon {
+  .server-metric-icon {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 24px;
-    height: 24px;
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
     flex-shrink: 0;
   }
 
   .server-metric-icon ha-icon {
-    width: 24px;
-    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
     color: var(--secondary-text-color, #757575);
   }
 
@@ -189,9 +195,19 @@ export const cardStyles = css`
     gap: 8px;
   }
 
+  .service-header-right ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
   .service-chevron {
-    width: 24px;
-    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
     color: var(--secondary-text-color, #757575);
     transition: transform 0.2s ease;
   }
@@ -236,6 +252,9 @@ export const cardStyles = css`
   }
 
   .service-icon-circle ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     color: var(--service-color, var(--primary-color, #03a9f4));
     width: 20px;
     height: 20px;
@@ -394,8 +413,12 @@ export const cardStyles = css`
   }
 
   .perf-info ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 16px;
     height: 16px;
+    min-width: 16px;
     color: var(--primary-color, #03a9f4);
     flex-shrink: 0;
   }
@@ -441,14 +464,18 @@ export const cardStyles = css`
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 24px;
-    height: 24px;
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
     flex-shrink: 0;
   }
 
   .metric-icon-wrap ha-icon {
-    width: 24px;
-    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
     color: var(--secondary-text-color, #757575);
   }
 
@@ -585,11 +612,18 @@ export const cardStyles = css`
   }
 
   .service-uptime ha-icon {
-    width: 24px;
-    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
   }
 
   .entity-warning {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     width: 16px !important;
     height: 16px !important;
     color: #ff9800 !important;
@@ -634,6 +668,17 @@ export const cardStyles = css`
     border-radius: 4px;
     color: var(--secondary-text-color, #757575);
     transition: color 0.2s ease, transform 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .refresh-btn ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
   }
 
   .refresh-btn:hover {
@@ -658,8 +703,11 @@ export const cardStyles = css`
   }
 
   .card-toast ha-icon {
-    width: 24px;
-    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
     flex-shrink: 0;
   }
 

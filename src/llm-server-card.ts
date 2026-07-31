@@ -680,8 +680,11 @@ if (service.start_service) {
         }
 
         .service-actions ha-icon-button ha-icon {
-          width: 24px;
-          height: 24px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 20px;
+          height: 20px;
         }
 
         .service-actions ha-icon-button:hover:not([disabled]) {
@@ -725,8 +728,11 @@ if (service.start_service) {
         }
 
         .card-toast ha-icon {
-          width: 24px;
-          height: 24px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 20px;
+          height: 20px;
         }
 
         @keyframes toast-fade-in {
