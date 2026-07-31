@@ -6,7 +6,7 @@ import { ServiceStatus } from './types';
 export function getMetricColorClass(value: number): string {
   if (value >= 90) return 'critical';
   if (value >= 75) return 'warning';
-  return '';
+  return 'normal';
 }
 
 /**
