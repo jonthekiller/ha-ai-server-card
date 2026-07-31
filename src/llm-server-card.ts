@@ -438,9 +438,9 @@ export class LlmServerCard extends LitElement {
     const itl = Number(attrs.itl) || 0;
     const tokens = Number(attrs.tokens) || 0;
 
-    const ttftPct = Math.min(100, (ttft / 2000) * 100);
+    const ttftPct = Math.min(100, (ttft / 8000) * 100);
     const ttftColor = getMetricColorClass(ttftPct);
-    const itlPct = Math.min(100, (itl / 500) * 100);
+    const itlPct = Math.min(100, (itl / 300) * 100);
     const itlColor = getMetricColorClass(itlPct);
 
     return html`
