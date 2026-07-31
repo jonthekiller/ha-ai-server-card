@@ -435,11 +435,13 @@ export class LlmServerCard extends LitElement {
     const running = Number(attrs.running) || 0;
     const waiting = Number(attrs.waiting) || 0;
     const ttft = Number(attrs.ttft) || 0;
-    const cache = Number(attrs.cache) || 0;
+    const itl = Number(attrs.itl) || 0;
     const tokens = Number(attrs.tokens) || 0;
 
     const ttftPct = Math.min(100, (ttft / 2000) * 100);
     const ttftColor = getMetricColorClass(ttftPct);
+    const itlPct = Math.min(100, (itl / 500) * 100);
+    const itlColor = getMetricColorClass(itlPct);
 
     return html`
       <div class="perf-section">
@@ -473,7 +475,16 @@ export class LlmServerCard extends LitElement {
           </div>
         </div>
         <div class="metric-row">
-          ${this._renderMetricBar(this._messages.perf.cache, 'mdi:database', cache)}
+          <div class="metric-header">
+            <span class="metric-icon-wrap">
+              <ha-icon icon="mdi:speedometer-slow"></ha-icon>
+            </span>
+            <span class="metric-label">${this._messages.perf.itl}</span>
+            <span class="metric-value ${itlColor}">${Math.round(itl)}ms</span>
+          </div>
+          <div class="metric-track">
+            <div class="metric-fill ${itlColor}" style="width: ${itlPct}%"></div>
+          </div>
         </div>
       </div>
     `;

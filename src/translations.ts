@@ -43,7 +43,7 @@ export const translations: Record<string, TranslationMessages> = {
     waiting: 'Waiting',
     tok_iter: 'Tok/Iter',
     ttft: 'TTFT',
-    cache: 'Cache',
+    itl: 'ITL',
   },
   metric: {
     gpu: 'GPU',
@@ -87,7 +87,7 @@ export const translations: Record<string, TranslationMessages> = {
       waiting: 'En attente',
       tok_iter: 'Tok/Itération',
       ttft: 'TTFT',
-      cache: 'Cache',
+      itl: 'ITL',
     },
     metric: {
       gpu: 'GPU',
