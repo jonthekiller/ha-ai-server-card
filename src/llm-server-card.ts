@@ -178,7 +178,7 @@ export class LlmServerCard extends LitElement {
       if (entity) {
         const val = parseFloat(entity.state) || 0;
         const cls = getMetricColorClass(val);
-        items.push(this._renderServerMetric('mdi:chip', 'GPU', `${Math.round(val)}%`, Math.min(100, val), cls));
+        items.push(this._renderServerMetric('mdi:chip', this._messages.metric.gpu, `${Math.round(val)}%`, Math.min(100, val), cls));
       }
     }
 
@@ -187,7 +187,7 @@ export class LlmServerCard extends LitElement {
       if (entity) {
         const val = parseFloat(entity.state) || 0;
         const cls = getMetricColorClass(val);
-        items.push(this._renderServerMetric('mdi:memory', 'RAM', `${Math.round(val)}%`, Math.min(100, val), cls));
+        items.push(this._renderServerMetric('mdi:memory', this._messages.metric.ram, `${Math.round(val)}%`, Math.min(100, val), cls));
       }
     }
 
@@ -197,7 +197,7 @@ export class LlmServerCard extends LitElement {
         const temp = parseFloat(entity.state) || 0;
         const pct = Math.min(100, (temp / 100) * 100);
         const cls = getMetricColorClass(pct);
-        items.push(this._renderServerMetric('mdi:thermometer', 'Temp', `${Math.round(temp)}°C`, pct, cls));
+        items.push(this._renderServerMetric('mdi:thermometer', this._messages.metric.temp, `${Math.round(temp)}°C`, pct, cls));
       }
     }
 
@@ -316,13 +316,14 @@ export class LlmServerCard extends LitElement {
   }
 
   private _renderMetrics(service: ServiceConfig, options: DisplayOptions) {
+    const m = this._messages.metric;
     const metrics: TemplateResult[] = [];
 
     // GPU usage
     if (options.show_gpu && service.gpu_entity) {
       const entity = this.hass?.states[service.gpu_entity];
       if (entity) {
-        metrics.push(this._renderMetricBar('GPU', 'mdi:chip', parseFloat(entity.state) || 0));
+        metrics.push(this._renderMetricBar(m.gpu, 'mdi:chip', parseFloat(entity.state) || 0));
       }
     }
 
@@ -334,7 +335,7 @@ export class LlmServerCard extends LitElement {
         const total = (entity.attributes?.total as number) || 0;
         const pct = total > 0 ? (val / total) * 100 : 0;
         metrics.push(html`
-          ${this._renderMetricBar('VRAM', 'mdi:memory', pct)}
+          ${this._renderMetricBar(m.vram, 'mdi:memory', pct)}
           <div class="metric-detail">${formatGigabytes(val)} / ${formatGigabytes(total)}</div>
         `);
       }
@@ -346,7 +347,7 @@ export class LlmServerCard extends LitElement {
       if (entity) {
         const temp = parseFloat(entity.state) || 0;
         const pct = Math.min(100, (temp / 100) * 100);
-        metrics.push(this._renderMetricBar('Temp', 'mdi:thermometer', pct, `${Math.round(temp)}°C`));
+        metrics.push(this._renderMetricBar(m.temp, 'mdi:thermometer', pct, `${Math.round(temp)}°C`));
       }
     }
 
@@ -354,7 +355,7 @@ export class LlmServerCard extends LitElement {
     if (options.show_memory && service.memory_entity) {
       const entity = this.hass?.states[service.memory_entity];
       if (entity) {
-        metrics.push(this._renderMetricBar('RAM', 'mdi:memory', parseFloat(entity.state) || 0));
+        metrics.push(this._renderMetricBar(m.ram, 'mdi:memory', parseFloat(entity.state) || 0));
       }
     }
 
@@ -362,7 +363,7 @@ export class LlmServerCard extends LitElement {
     if (options.show_cpu && service.cpu_entity) {
       const entity = this.hass?.states[service.cpu_entity];
       if (entity) {
-        metrics.push(this._renderMetricBar('CPU', 'mdi:cpu-64-bit', parseFloat(entity.state) || 0));
+        metrics.push(this._renderMetricBar(m.cpu, 'mdi:cpu-64-bit', parseFloat(entity.state) || 0));
       }
     }
 
@@ -375,7 +376,7 @@ export class LlmServerCard extends LitElement {
             <span class="metric-icon-wrap">
               <ha-icon icon="mdi:speedometer"></ha-icon>
             </span>
-            <span class="metric-label">TPS</span>
+            <span class="metric-label">${m.tps}</span>
             <span class="metric-value">${formatTPS(parseFloat(entity.state) || 0)}</span>
           </div>
         `);
@@ -390,7 +391,7 @@ export class LlmServerCard extends LitElement {
         const max = (entity.attributes?.max_context as number) || 8192;
         const pct = (current / max) * 100;
         metrics.push(html`
-          ${this._renderMetricBar('Ctx', 'mdi:text-box', pct)}
+          ${this._renderMetricBar(m.ctx, 'mdi:text-box', pct)}
           <div class="metric-detail">${formatContext(current, max)}</div>
         `);
       }
@@ -445,17 +446,17 @@ export class LlmServerCard extends LitElement {
         <div class="perf-grid">
           <div class="perf-info">
             <ha-icon icon="mdi:play-circle"></ha-icon>
-            <span class="perf-label">Running</span>
+            <span class="perf-label">${this._messages.perf.running}</span>
             <span class="perf-value">${running}</span>
           </div>
           <div class="perf-info ${waiting > 0 ? 'warning' : ''}">
             <ha-icon icon="mdi:clock-outline"></ha-icon>
-            <span class="perf-label">Waiting</span>
+            <span class="perf-label">${this._messages.perf.waiting}</span>
             <span class="perf-value">${waiting}</span>
           </div>
           <div class="perf-info">
             <ha-icon icon="mdi:speedometer"></ha-icon>
-            <span class="perf-label">Tok/Iter</span>
+            <span class="perf-label">${this._messages.perf.tok_iter}</span>
             <span class="perf-value">${tokens}</span>
           </div>
         </div>
@@ -464,7 +465,7 @@ export class LlmServerCard extends LitElement {
             <span class="metric-icon-wrap">
               <ha-icon icon="mdi:lightning-bolt"></ha-icon>
             </span>
-            <span class="metric-label">TTFT</span>
+            <span class="metric-label">${this._messages.perf.ttft}</span>
             <span class="metric-value ${ttftColor}">${Math.round(ttft)}ms</span>
           </div>
           <div class="metric-track">
@@ -472,7 +473,7 @@ export class LlmServerCard extends LitElement {
           </div>
         </div>
         <div class="metric-row">
-          ${this._renderMetricBar('Cache', 'mdi:database', cache)}
+          ${this._renderMetricBar(this._messages.perf.cache, 'mdi:database', cache)}
         </div>
       </div>
     `;

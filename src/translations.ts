@@ -38,6 +38,22 @@ export const translations: Record<string, TranslationMessages> = {
     restart: 'Restart',
     logs: 'Logs',
   },
+  perf: {
+    running: 'Running',
+    waiting: 'Waiting',
+    tok_iter: 'Tok/Iter',
+    ttft: 'TTFT',
+    cache: 'Cache',
+  },
+  metric: {
+    gpu: 'GPU',
+    ram: 'RAM',
+    vram: 'VRAM',
+    cpu: 'CPU',
+    temp: 'Temp',
+    tps: 'TPS',
+    ctx: 'Ctx',
+  },
 },
   fr: {
     status: {
@@ -65,6 +81,22 @@ export const translations: Record<string, TranslationMessages> = {
       stop: 'Arrêter',
       restart: 'Redémarrer',
       logs: 'Logs',
+    },
+    perf: {
+      running: 'En cours',
+      waiting: 'En attente',
+      tok_iter: 'Tok/Itération',
+      ttft: 'TTFT',
+      cache: 'Cache',
+    },
+    metric: {
+      gpu: 'GPU',
+      ram: 'Mémoire',
+      vram: 'VRAM',
+      cpu: 'CPU',
+      temp: 'Temp',
+      tps: 'TPS',
+      ctx: 'Contexte',
     },
   },
 };
