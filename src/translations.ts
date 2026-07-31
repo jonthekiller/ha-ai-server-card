@@ -70,7 +70,12 @@ export const translations: Record<string, TranslationMessages> = {
 };
 
 /**
- * Detect user language from HA or browser
+ * Detect user language from HA (`hass.language`) or browser
+ * hass.language is the effective language in priority order:
+ *   - backend saved user selected language
+ *   - language in local app storage
+ *   - browser language
+ *   - english (en)
  */
 export function getLocale(hassLanguage?: string): string {
   if (hassLanguage && hassLanguage.toLowerCase().startsWith('fr')) return 'fr';

@@ -43,6 +43,7 @@ interface HomeAssistant {
   localize: (key: string) => string;
   callService(domain: string, service: string, data?: Record<string, unknown>): Promise<void>;
   translate: string;
+  language: string;
   locale?: { language?: string };
 }
 
@@ -61,7 +62,7 @@ export class LlmServerCard extends LitElement {
   private _previousServiceStatuses = new Map<string, ServiceStatus>();
 
   private get _messages(): TranslationMessages {
-    const lang = getLocale(this.hass?.locale?.language ?? '');
+    const lang = getLocale(this.hass?.language ?? '');
     return translations[lang] ?? translations.en;
   }
 
