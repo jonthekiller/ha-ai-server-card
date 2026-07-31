@@ -288,18 +288,20 @@ export class LlmServerCard extends LitElement {
         </div>
 
         <div class="service-body ${expanded ? 'expanded' : ''}">
-          ${!hasServerMetrics ? this._renderMetrics(service, options) : ''}
-          ${this._renderPerformance(service, status)}
-          ${options.show_actions !== false ? this._renderActions(service, status) : ''}
-          ${options.show_uptime && service.uptime_entity
-            ? html`<div class="service-uptime">
-                <ha-icon icon="mdi:clock-outline"></ha-icon>
-                <span>${this.hass?.states[service.uptime_entity]?.state || '—'}</span>
-                ${this._isEntityUnavailable(this.hass?.states[service.uptime_entity])
-                  ? html`<ha-icon class="entity-warning" icon="mdi:alert-circle-outline" title="Entity unavailable"></ha-icon>`
-                  : ''}
+          <div class="service-body-inner">
+            ${!hasServerMetrics ? this._renderMetrics(service, options) : ''}
+            ${this._renderPerformance(service, status)}
+            ${options.show_actions !== false ? this._renderActions(service, status) : ''}
+            ${options.show_uptime && service.uptime_entity
+              ? html`<div class="service-uptime">
+                  <ha-icon icon="mdi:clock-outline"></ha-icon>
+                  <span>${this.hass?.states[service.uptime_entity]?.state || '—'}</span>
+                  ${this._isEntityUnavailable(this.hass?.states[service.uptime_entity])
+                    ? html`<ha-icon class="entity-warning" icon="mdi:alert-circle-outline" title="Entity unavailable"></ha-icon>`
+                    : ''}
               </div>`
-            : ''}
+              : ''}
+          </div>
         </div>
       </div>
     `;

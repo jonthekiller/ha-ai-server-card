@@ -216,22 +216,19 @@ export const cardStyles = css`
     transform: rotate(180deg);
   }
 
-  /* === Service body (expand/collapse) — grid-template-rows === */
+  /* === Service body (expand/collapse) === */
   .service-body {
-    display: grid;
-    grid-template-rows: 0fr;
     overflow: hidden;
+    transition: max-height 0.3s ease, opacity 0.25s ease;
+    max-height: 0;
     opacity: 0;
-    transition: grid-template-rows 0.35s ease, opacity 0.25s ease;
-  }
-
-  .service-body > * {
-    min-height: 0;
+    pointer-events: none;
   }
 
   .service-body.expanded {
-    grid-template-rows: 1fr;
+    max-height: 600px;
     opacity: 1;
+    pointer-events: auto;
   }
 
   .service-title {
