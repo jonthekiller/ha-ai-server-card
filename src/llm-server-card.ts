@@ -22,6 +22,7 @@ import {
   formatContext,
   getMetricColorClass,
 } from './helpers';
+import { translations, getLocale, formatMessage, TranslationMessages } from './translations';
 
 declare global {
   interface HTMLElementEventMap {
@@ -42,6 +43,7 @@ interface HomeAssistant {
   localize: (key: string) => string;
   callService(domain: string, service: string, data?: Record<string, unknown>): Promise<void>;
   translate: string;
+  locale?: { language?: string };
 }
 
 @customElement(CARD_NAME)
@@ -57,6 +59,11 @@ export class LlmServerCard extends LitElement {
   private _expandedServices = new Map<string, boolean>();
   private _changedServices = new Set<string>();
   private _previousServiceStatuses = new Map<string, ServiceStatus>();
+
+  private get _messages(): TranslationMessages {
+    const lang = getLocale(this.hass?.locale?.language ?? '');
+    return translations[lang] ?? translations.en;
+  }
 
   public static async getConfigElement(): Promise<HTMLElement> {
     await import('./llm-server-card-editor');
@@ -211,7 +218,7 @@ export class LlmServerCard extends LitElement {
           <button
             class="refresh-btn ${this._refreshing ? 'spinning' : ''}"
             @click=${this._handleRefresh}
-            title="Refresh"
+            title="${this._messages.card.refresh}"
           >
             <ha-icon icon="mdi:refresh"></ha-icon>
           </button>
@@ -222,9 +229,9 @@ export class LlmServerCard extends LitElement {
 
   private _formatTimeAgo(): string {
     const diff = Math.floor((Date.now() - this._lastUpdate) / 1000);
-    if (diff < 5) return 'now';
-    if (diff < 60) return `${diff}s ago`;
-    return `${Math.floor(diff / 60)}m ago`;
+    if (diff < 5) return this._messages.card.now;
+    if (diff < 60) return formatMessage(this._messages, 'card', 'seconds_ago', { n: String(diff) });
+    return formatMessage(this._messages, 'card', 'minutes_ago', { n: String(Math.floor(diff / 60)) });
   }
 
   private _isServiceExpanded(serviceName: string, compact: boolean): boolean {
@@ -246,7 +253,7 @@ export class LlmServerCard extends LitElement {
       return html`
         <div class="empty-state">
           <ha-icon icon="mdi:alert-circle" style="font-size: 2rem;"></ha-icon>
-          <p>No services configured</p>
+          <p>${this._messages.card.empty}</p>
         </div>
       `;
     }
@@ -281,7 +288,7 @@ export class LlmServerCard extends LitElement {
           <div class="service-header-right">
             <div class="status-indicator ${status}${this._changedServices.has(service.name) ? ' flash' : ''}">
               <span class="status-dot ${status}"></span>
-              <span>${status}</span>
+              <span>${this._messages.status[status] ?? status}</span>
             </div>
             <ha-icon class="service-chevron ${expanded ? 'expanded' : ''}" icon="mdi:chevron-down"></ha-icon>
           </div>
@@ -475,22 +482,22 @@ export class LlmServerCard extends LitElement {
 
 if (service.start_service) {
       actions.push(this._renderActionButton(
-        'Start', 'mdi:play', service.start_service, status === 'running' || status === 'starting' || status === 'restarting', service
+        this._messages.action.start, 'mdi:play', service.start_service, status === 'running' || status === 'starting' || status === 'restarting', service
       ));
     }
     if (service.stop_service) {
       actions.push(this._renderActionButton(
-        'Stop', 'mdi:stop', service.stop_service, status === 'stopped', service
+        this._messages.action.stop, 'mdi:stop', service.stop_service, status === 'stopped', service
       ));
     }
     if (service.restart_service) {
       actions.push(this._renderActionButton(
-        'Restart', 'mdi:restart', service.restart_service, false, service
+        this._messages.action.restart, 'mdi:restart', service.restart_service, false, service
       ));
     }
     if (service.logs_service) {
       actions.push(this._renderActionButton(
-        'Logs', 'mdi:text-box', service.logs_service, false, service
+        this._messages.action.logs, 'mdi:text-box', service.logs_service, false, service
       ));
     }
 
@@ -582,11 +589,12 @@ if (service.start_service) {
 
     try {
       await this.hass.callService(domain, serviceName);
-      this._showToast(`${serviceConfig.name}: ${action} sent`, 'success');
+      const key = action === 'Start' ? 'start' : action === 'Stop' ? 'stop' : 'restart';
+      this._showToast(formatMessage(this._messages, 'toast', key, { name: serviceConfig.name }), 'success');
     } catch (err) {
       console.error(`Failed to call ${service}:`, err);
       this._clearPendingStatus(serviceConfig.name);
-      this._showToast(`Failed: ${serviceConfig.name}`, 'error');
+      this._showToast(formatMessage(this._messages, 'toast', 'failed', { name: serviceConfig.name }), 'error');
     }
   }
 

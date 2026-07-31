@@ -277,7 +277,6 @@ export const cardStyles = css`
     gap: 6px;
     font-size: 0.75rem;
     font-weight: 500;
-    text-transform: capitalize;
     padding: 3px 10px;
     border-radius: 12px;
     transition: background 0.3s ease, transform 0.3s ease;
