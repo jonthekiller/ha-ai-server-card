@@ -12,8 +12,13 @@ A custom Home Assistant Lovelace card for managing AI inference servers. Monitor
 - **Toast Notifications** — Visual feedback on every action (success/error)
 - **Server Metrics** — Shared GPU/RAM/temperature bars for multi-model setups
 - **Per-Service Metrics** — VRAM, temperature, TPS, context length per service
+- **vLLM Performance** — Running, waiting, TTFT, ITL (inter-token latency) and tokens/iter per service
+- **Expand/Collapse** — Collapsible per-service metrics with animated chevron (compact mode collapses by default)
+- **Last Updated** — Relative "last update" timestamp in the header
+- **Entity Warning** — Orange indicator when an entity is unavailable
 - **Service Controls** — Start, stop, restart services with one click; buttons disabled during transitions
 - **Manual Refresh** — Force-refresh button to sync card with current HA state
+- **i18n** — French/English translations auto-detected from HA language (`hass.language`)
 - **Mushroom Style** — Clean, modern design matching the Mushroom card ecosystem
 - **Configurable** — Custom refresh interval, compact mode, show/hide metrics
 - **Multi-Service** — Manage multiple AI services (vLLM, Ollama, llama.cpp, etc.)
@@ -204,8 +209,8 @@ services:
 The card displays:
 - **Running** — concurrent requests
 - **Waiting** — queue depth (orange if > 0)
-- **TTFT** — Time to First Token (ms, bar 0-2000ms)
-- **ITL** — Inter-Token Latency (ms, bar 0-500ms)
+- **TTFT** — Time to First Token (ms, bar 0-8000ms)
+- **ITL** — Inter-Token Latency (ms, bar 0-300ms)
 - **Tok/Iter** — tokens per iteration
 
 ## Screenshots
@@ -216,9 +221,11 @@ The card displays:
 
 - [ ] Docker API direct connection
 - [ ] Real-time WebSocket updates
-- [ ] i18n (French, English)
 - [ ] Service logs viewer
 - [ ] Template support for custom metrics
+- [ ] Multi-server support
+- [ ] Dark mode polish
+- [ ] Publish on GitHub for HACS
 
 ## License
 
