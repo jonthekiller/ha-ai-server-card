@@ -41,7 +41,7 @@ export const translations: Record<string, TranslationMessages> = {
   perf: {
     running: 'Running',
     waiting: 'Waiting',
-    tok_iter: 'Tok/Iter',
+    tok_iter: 'Generation tok/s',
     ttft: 'TTFT',
     itl: 'ITL',
   },
@@ -52,7 +52,7 @@ export const translations: Record<string, TranslationMessages> = {
     cpu: 'CPU',
     temp: 'Temp',
     tps: 'TPS',
-    ctx: 'Ctx',
+    ctx: 'KV cache',
   },
 },
   fr: {
@@ -85,7 +85,7 @@ export const translations: Record<string, TranslationMessages> = {
     perf: {
       running: 'En cours',
       waiting: 'En attente',
-      tok_iter: 'Tok/Itération',
+      tok_iter: 'Generation tok/s',
       ttft: 'TTFT',
       itl: 'ITL',
     },
@@ -96,7 +96,7 @@ export const translations: Record<string, TranslationMessages> = {
       cpu: 'CPU',
       temp: 'Temp',
       tps: 'TPS',
-      ctx: 'Contexte',
+      ctx: 'KV cache',
     },
   },
 };
