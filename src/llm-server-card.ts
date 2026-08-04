@@ -23,6 +23,8 @@ import {
   getMetricColorClass,
 } from './helpers';
 import { translations, getLocale, formatMessage, TranslationMessages } from './translations';
+// Ensure editor custom element is registered and bundled
+import './llm-server-card-editor';
 
 declare global {
   interface HTMLElementEventMap {
@@ -66,8 +68,7 @@ export class LlmServerCard extends LitElement {
     return translations[lang] ?? translations.en;
   }
 
-  public static async getConfigElement(): Promise<HTMLElement> {
-    await import('./llm-server-card-editor');
+  public static getConfigElement(): HTMLElement {
     return document.createElement('llm-server-card-editor') as HTMLElement;
   }
 
