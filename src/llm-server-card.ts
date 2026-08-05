@@ -16,10 +16,6 @@ import {
   getServiceIcon,
   isValidService,
   parseService,
-  formatGigabytes,
-  formatTemperature,
-  formatTPS,
-  formatContext,
   formatUptime,
   getMetricColorClass,
 } from './helpers';
@@ -340,8 +336,8 @@ export class LlmServerCard extends LitElement {
         <div class="service-body ${expanded ? 'expanded' : ''}">
           <div class="service-body-inner">
             ${options.show_performance !== false ? this._renderPerformance(service, status) : ''}
-            ${options.show_actions !== false ? this._renderActions(service, status) : ''}
             ${this._renderUptime(service, options)}
+            ${options.show_actions !== false ? this._renderActions(service, status) : ''}
           </div>
         </div>
       </div>
