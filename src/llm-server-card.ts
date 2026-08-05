@@ -11,7 +11,18 @@ import {
   DisplayOptions,
 } from './card-config';
 import { ServiceStatus } from './types';
-import { getServiceIcon, isValidService, parseService, getMetricColorClass } from './helpers';
+import {
+  getStatusIcon,
+  getServiceIcon,
+  isValidService,
+  parseService,
+  formatGigabytes,
+  formatTemperature,
+  formatTPS,
+  formatContext,
+  formatUptime,
+  getMetricColorClass,
+} from './helpers';
 import { translations, getLocale, formatMessage, TranslationMessages } from './translations';
 // Ensure editor custom element is registered and bundled
 import './llm-server-card-editor';
@@ -290,10 +301,14 @@ export class LlmServerCard extends LitElement {
   private _renderServiceCard(service: ServiceConfig, options: DisplayOptions) {
     const status = this._getServiceStatus(service);
     const icon = service.icon || getServiceIcon(service.name);
-    const model =
-      options.show_model !== false && service.model_entity
-        ? this.hass?.states[service.model_entity]?.state
-        : undefined;
+    // Model: show_model toggle + model_entity (or fallback to metrics_entity attributes)
+    const modelEntity = service.model_entity ? this.hass?.states[service.model_entity] : undefined;
+    const modelFromMetrics = service.metrics_entity
+      ? this.hass?.states[service.metrics_entity]?.attributes?.model as string | undefined
+      : undefined;
+    const model = options.show_model !== false
+      ? (modelEntity?.state || modelFromMetrics)
+      : undefined;
     const expanded = this._isServiceExpanded(service.name, !!options.compact);
 
     return html`
@@ -326,23 +341,7 @@ export class LlmServerCard extends LitElement {
           <div class="service-body-inner">
             ${options.show_performance !== false ? this._renderPerformance(service, status) : ''}
             ${options.show_actions !== false ? this._renderActions(service, status) : ''}
-            ${
-              options.show_uptime !== false && service.uptime_entity
-                ? html`<div class="service-uptime">
-                    <ha-icon icon="mdi:clock-outline"></ha-icon>
-                    <span>${this.hass?.states[service.uptime_entity]?.state || '—'}</span>
-                    ${
-                    this._isEntityUnavailable(this.hass?.states[service.uptime_entity])
-                      ? html`<ha-icon
-                          class="entity-warning"
-                          icon="mdi:alert-circle-outline"
-                          title="Entity unavailable"
-                        ></ha-icon>`
-                      : ''
-                  }
-                  </div>`
-                : ''
-            }
+            ${this._renderUptime(service, options)}
           </div>
         </div>
       </div>
@@ -435,6 +434,36 @@ export class LlmServerCard extends LitElement {
     if (items.length === 0) return html``;
 
     return html`<div class="perf-section"><div class="perf-grid">${items}</div></div>`;
+  }
+
+  private _renderUptime(service: ServiceConfig, options: DisplayOptions): TemplateResult {
+    if (options.show_uptime === false) return html``;
+
+    const uptimeEntity = service.uptime_entity ? this.hass?.states[service.uptime_entity] : undefined;
+    const uptimeFromMetrics = service.metrics_entity
+      ? this.hass?.states[service.metrics_entity]?.attributes?.uptime as string | undefined
+      : undefined;
+
+    const uptimeVal = uptimeEntity?.state || uptimeFromMetrics;
+    if (!uptimeVal && !uptimeEntity) return html``;
+
+    const isUnavailable = !uptimeVal || this._isEntityUnavailable(uptimeEntity)
+      ? (uptimeFromMetrics ? false : true)
+      : false;
+
+    const displayUptime = () => {
+      if (!uptimeVal) return '—';
+      const secs = Number(uptimeVal);
+      if (!isNaN(secs) && secs > 0) return formatUptime(secs);
+      return uptimeVal;
+    };
+    return html`<div class="service-uptime">
+      <ha-icon icon="mdi:clock-outline"></ha-icon>
+      <span>${displayUptime()}</span>
+      ${isUnavailable
+        ? html`<ha-icon class="entity-warning" icon="mdi:alert-circle-outline" title="Entity unavailable"></ha-icon>`
+        : ''}
+    </div>`;
   }
 
   private _renderActions(service: ServiceConfig, status: ServiceStatus) {
