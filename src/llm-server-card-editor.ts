@@ -35,16 +35,19 @@ function defaultService(index: number): ServiceConfig {
 /** Default display options */
 function defaultOptions(): DisplayOptions {
   return {
+    show_server_metrics: true,
     show_gpu: true,
-    show_vram: true,
-    show_temperature: true,
-    show_memory: true,
-    show_cpu: false,
-    show_tps: true,
-    show_context: true,
+    show_ram: true,
+    show_temp: true,
     show_uptime: true,
     show_model: true,
     show_actions: true,
+    show_performance: true,
+    show_running: true,
+    show_waiting: true,
+    show_tok_iter: true,
+    show_ttft: true,
+    show_itl: true,
     refresh_interval: 30,
     compact: false,
   };
@@ -75,7 +78,11 @@ export class LlmServerCardEditor extends HTMLElement {
     this._config = { ...config };
     // Ensure required sections exist
     if (!this._config.server!) this._config.server! = defaultServer();
-    if (!this._config.services || !Array.isArray(this._config.services) || this._config.services!.length === 0) {
+    if (
+      !this._config.services ||
+      !Array.isArray(this._config.services) ||
+      this._config.services!.length === 0
+    ) {
       this._config.services = [defaultService(1)];
       this._expandedServices.add(0);
     } else {
@@ -346,13 +353,22 @@ export class LlmServerCardEditor extends HTMLElement {
     // Server section
     container.appendChild(this._makeSection('Server'));
     const server = c.server || defaultServer();
-    container.appendChild(this._makeField('name', 'Server name', 'text', 'Inference Server', false, server));
+    container.appendChild(
+      this._makeField('name', 'Server name', 'text', 'Inference Server', false, server),
+    );
     container.appendChild(this._makeField('ip', 'Server IP (optional)', 'text', '', false, server));
-    container.appendChild(this._makeSelect('connection_type', 'Connection type', [
-      { value: 'shell_command', label: 'Shell Command' },
-      { value: 'ssh_addon', label: 'SSH Addon' },
-      { value: 'docker_api', label: 'Docker API' },
-    ], server));
+    container.appendChild(
+      this._makeSelect(
+        'connection_type',
+        'Connection type',
+        [
+          { value: 'shell_command', label: 'Shell Command' },
+          { value: 'ssh_addon', label: 'SSH Addon' },
+          { value: 'docker_api', label: 'Docker API' },
+        ],
+        server,
+      ),
+    );
 
     // Server metrics
     const metrics: ServerMetrics = (server as any).metrics || {};
@@ -360,8 +376,12 @@ export class LlmServerCardEditor extends HTMLElement {
     const metricsDiv = document.createElement('div');
     metricsDiv.className = 'entity-grid';
     metricsDiv.appendChild(this._makeField('gpu_entity', 'GPU entity', 'text', '', false, metrics));
-    metricsDiv.appendChild(this._makeField('memory_entity', 'Memory entity', 'text', '', false, metrics));
-    metricsDiv.appendChild(this._makeField('temperature_entity', 'Temperature entity', 'text', '', false, metrics));
+    metricsDiv.appendChild(
+      this._makeField('memory_entity', 'Memory entity', 'text', '', false, metrics),
+    );
+    metricsDiv.appendChild(
+      this._makeField('temperature_entity', 'Temperature entity', 'text', '', false, metrics),
+    );
     container.appendChild(metricsDiv);
 
     // Services section
@@ -377,33 +397,66 @@ export class LlmServerCardEditor extends HTMLElement {
     container.appendChild(this._makeSection('Display Options'));
 
     // Refresh interval
-    container.appendChild(this._makeField('refresh_interval', 'Refresh interval (seconds)', 'number', '30', true, opts));
+    container.appendChild(
+      this._makeField('refresh_interval', 'Refresh interval (seconds)', 'number', '30', true, opts),
+    );
 
-    // Compact mode
-    const compactGrid = document.createElement('div');
-    compactGrid.className = 'grid';
-    compactGrid.appendChild(this._makeToggle('compact', 'Compact mode', opts));
-    container.appendChild(compactGrid);
-
-    // Show/hide toggles - Metrics
-    container.appendChild(this._makeSection('Metrics', true));
-    const metricsGrid = document.createElement('div');
-    metricsGrid.className = 'grid';
-    ['show_gpu', 'show_vram', 'show_temperature', 'show_memory', 'show_cpu'].forEach(key => {
-      const label = key.replace('show_', '').replace('_', ' ').replace(/\b\w/g, ch => ch.toUpperCase());
-      metricsGrid.appendChild(this._makeToggle(key, label, opts));
+    // Server metrics (GPU/RAM/Temp)
+    container.appendChild(this._makeSection('Server Metrics'));
+    const serverMetricsDiv = document.createElement('div');
+    serverMetricsDiv.className = 'grid';
+    [
+      'show_server_metrics',
+      'show_gpu',
+      'show_ram',
+      'show_temp',
+    ].forEach((key) => {
+      let label = key
+        .replace('show_', '')
+        .replace('_', ' ')
+        .replace(/\b\w/g, (ch) => ch.toUpperCase());
+      if (key === 'show_server_metrics') label = 'GPU / RAM / Temp';
+      serverMetricsDiv.appendChild(this._makeToggle(key, label, opts));
     });
-    container.appendChild(metricsGrid);
+    container.appendChild(serverMetricsDiv);
 
-    // Show/hide toggles - Info
-    container.appendChild(this._makeSection('Info', true));
-    const infoGrid = document.createElement('div');
-    infoGrid.className = 'grid';
-    ['show_tps', 'show_context', 'show_uptime', 'show_model', 'show_actions'].forEach(key => {
-      const label = key.replace('show_', '').replace('_', ' ').replace(/\b\w/g, ch => ch.toUpperCase());
-      infoGrid.appendChild(this._makeToggle(key, label, opts));
+    // Service options
+    container.appendChild(this._makeSection('Service Display'));
+    const serviceGrid = document.createElement('div');
+    serviceGrid.className = 'grid';
+    [
+      'show_model',
+      'show_uptime',
+      'show_actions',
+    ].forEach((key) => {
+      let label = key
+        .replace('show_', '')
+        .replace('_', ' ')
+        .replace(/\b\w/g, (ch) => ch.toUpperCase());
+      serviceGrid.appendChild(this._makeToggle(key, label, opts));
     });
-    container.appendChild(infoGrid);
+    container.appendChild(serviceGrid);
+
+    // Performance metrics
+    container.appendChild(this._makeSection('Performance Metrics'));
+    const perfDiv = document.createElement('div');
+    perfDiv.className = 'grid';
+    [
+      'show_performance',
+      'show_running',
+      'show_waiting',
+      'show_ttft',
+      'show_itl',
+      'show_tok_iter',
+    ].forEach((key) => {
+      let label = key
+        .replace('show_', '')
+        .replace('_', ' ')
+        .replace(/\b\w/g, (ch) => ch.toUpperCase());
+      if (key === 'show_tok_iter') label = 'Gen tok/s';
+      perfDiv.appendChild(this._makeToggle(key, label, opts));
+    });
+    container.appendChild(perfDiv);
 
     // Help
     container.appendChild(this._helpBox());
@@ -411,7 +464,11 @@ export class LlmServerCardEditor extends HTMLElement {
 
   // ── Service editor ──────────────────────────
 
-  private _renderServiceEditor(service: ServiceConfig, index: number, total: number): HTMLDivElement {
+  private _renderServiceEditor(
+    service: ServiceConfig,
+    index: number,
+    total: number,
+  ): HTMLDivElement {
     const expanded = this._expandedServices.has(index);
     const activeTab = this._serviceTabs.get(index) ?? 'basic';
 
@@ -502,11 +559,7 @@ export class LlmServerCardEditor extends HTMLElement {
     return wrapper;
   }
 
-  private _makeNameEditable(
-    span: HTMLSpanElement,
-    service: ServiceConfig,
-    index: number,
-  ): void {
+  private _makeNameEditable(span: HTMLSpanElement, service: ServiceConfig, index: number): void {
     const parent = span.parentElement;
     if (!parent) return;
     parent.removeChild(span);
@@ -590,8 +643,19 @@ export class LlmServerCardEditor extends HTMLElement {
 
   private _makeTabBasic(service: ServiceConfig): HTMLDivElement {
     const container = document.createElement('div');
-    container.appendChild(this._makeField('container', 'Container name', 'text', 'my-container', false, service));
-    container.appendChild(this._makeField('status_entity', 'Status entity (required)', 'text', 'sensor.service_status', false, service));
+    container.appendChild(
+      this._makeField('container', 'Container name', 'text', 'my-container', false, service),
+    );
+    container.appendChild(
+      this._makeField(
+        'status_entity',
+        'Status entity (required)',
+        'text',
+        'sensor.service_status',
+        false,
+        service,
+      ),
+    );
 
     const styleSection = document.createElement('div');
     styleSection.className = 'label';
@@ -601,8 +665,12 @@ export class LlmServerCardEditor extends HTMLElement {
 
     const styleGrid = document.createElement('div');
     styleGrid.className = 'entity-grid';
-    styleGrid.appendChild(this._makeField('icon', 'Icon (MDI)', 'text', 'mdi:server', false, service));
-    styleGrid.appendChild(this._makeField('color', 'Color (CSS)', 'text', '#529cf6', false, service));
+    styleGrid.appendChild(
+      this._makeField('icon', 'Icon (MDI)', 'text', 'mdi:server', false, service),
+    );
+    styleGrid.appendChild(
+      this._makeField('color', 'Color (CSS)', 'text', '#529cf6', false, service),
+    );
     container.appendChild(styleGrid);
 
     return container;
@@ -619,38 +687,19 @@ export class LlmServerCardEditor extends HTMLElement {
     hint.textContent = 'Entity IDs (leave blank if not needed)';
     container.appendChild(hint);
 
-    // System metrics
-    const sysLabel = document.createElement('div');
-    sysLabel.className = 'label';
-    sysLabel.style.cssText = 'margin-bottom:4px;margin-top:4px;';
-    sysLabel.textContent = 'Hardware';
-    container.appendChild(sysLabel);
+    // vLLM performance metrics
+    const perfLabel = document.createElement('div');
+    perfLabel.className = 'label';
+    perfLabel.style.cssText = 'margin-bottom:4px;margin-top:4px;';
+    perfLabel.textContent = 'Performance';
+    container.appendChild(perfLabel);
 
-    const sysGrid = document.createElement('div');
-    sysGrid.className = 'entity-grid';
-    ['gpu_entity', 'vram_entity', 'temperature_entity', 'memory_entity', 'cpu_entity'].forEach(key => {
-      const lbl = key.replace('_entity', '').replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
-      sysGrid.appendChild(this._makeField(key, lbl, 'text', '', false, service));
-    });
-    container.appendChild(sysGrid);
-
-    // Inference metrics
-    const infLabel = document.createElement('div');
-    infLabel.className = 'label';
-    infLabel.style.cssText = 'margin-bottom:4px;margin-top:8px;';
-    infLabel.textContent = 'Inference';
-    container.appendChild(infLabel);
-
-    const infGrid = document.createElement('div');
-    infGrid.className = 'entity-grid';
-    [
-      ['tps_entity', 'TPS entity'],
-      ['context_entity', 'Context entity'],
-      ['metrics_entity', 'vLLM metrics entity'],
-    ].forEach(([key, lbl]) => {
-      infGrid.appendChild(this._makeField(key, lbl, 'text', '', false, service));
-    });
-    container.appendChild(infGrid);
+    const perfGrid = document.createElement('div');
+    perfGrid.className = 'entity-grid';
+    perfGrid.appendChild(
+      this._makeField('metrics_entity', 'vLLM metrics entity', 'text', '', false, service),
+    );
+    container.appendChild(perfGrid);
 
     // Info sensors
     const infoLabel = document.createElement('div');
@@ -692,7 +741,9 @@ export class LlmServerCardEditor extends HTMLElement {
       ['logs_service', 'Logs'],
     ];
     actionKeys.forEach(([key, lbl]) => {
-      grid.appendChild(this._makeField(key, lbl, 'text', 'shell_command.service_start', false, service));
+      grid.appendChild(
+        this._makeField(key, lbl, 'text', 'shell_command.service_start', false, service),
+      );
     });
     container.appendChild(grid);
 
@@ -746,8 +797,8 @@ export class LlmServerCardEditor extends HTMLElement {
     input.addEventListener('input', () => {
       const numVal = type === 'number' ? Number(input.value) : 0;
       const strVal = type !== 'number' ? input.value : undefined;
-      const finalVal = numVal > 0 ? numVal : (strVal || undefined);
-      obj[key] = finalVal;
+      const finalVal = numVal > 0 ? numVal : strVal;
+      obj[key] = (finalVal === '' || finalVal === null) ? undefined : finalVal;
       this._fireConfigChanged();
     });
 
@@ -771,7 +822,7 @@ export class LlmServerCardEditor extends HTMLElement {
 
     const select = document.createElement('select');
     select.className = 'input';
-    options.forEach(opt => {
+    options.forEach((opt) => {
       const option = document.createElement('option');
       option.value = opt.value;
       option.textContent = opt.label;
@@ -788,11 +839,7 @@ export class LlmServerCardEditor extends HTMLElement {
     return fieldDiv;
   }
 
-  private _makeToggle(
-    key: string,
-    label: string,
-    obj: Record<string, any>,
-  ): HTMLDivElement {
+  private _makeToggle(key: string, label: string, obj: Record<string, any>): HTMLDivElement {
     const div = document.createElement('div');
     div.className = 'tog';
 
@@ -804,7 +851,7 @@ export class LlmServerCardEditor extends HTMLElement {
     cb.className = 'checkbox';
     cb.checked = !!(obj as any)[key];
     cb.addEventListener('change', () => {
-      (obj as any)[key] = cb.checked || undefined;
+      (obj as any)[key] = cb.checked ? true : false;
       this._fireConfigChanged();
     });
 
@@ -845,11 +892,13 @@ export class LlmServerCardEditor extends HTMLElement {
 
   private _fireConfigChanged(): void {
     try {
-      this.dispatchEvent(new CustomEvent('config-changed', {
-        bubbles: true,
-        composed: true,
-        detail: { config: this._config as LlmServerCardConfig },
-      }));
+      this.dispatchEvent(
+        new CustomEvent('config-changed', {
+          bubbles: true,
+          composed: true,
+          detail: { config: this._config as LlmServerCardConfig },
+        }),
+      );
     } catch {
       // ignore
     }

@@ -41,18 +41,14 @@ export const translations: Record<string, TranslationMessages> = {
   perf: {
     running: 'Running',
     waiting: 'Waiting',
-    tok_iter: 'Generation tok/s',
+    tok_iter: 'Gen tok/s',
     ttft: 'TTFT',
     itl: 'ITL',
   },
   metric: {
     gpu: 'GPU',
     ram: 'RAM',
-    vram: 'VRAM',
-    cpu: 'CPU',
     temp: 'Temp',
-    tps: 'TPS',
-    ctx: 'KV cache',
   },
 },
   fr: {
@@ -85,18 +81,14 @@ export const translations: Record<string, TranslationMessages> = {
     perf: {
       running: 'En cours',
       waiting: 'En attente',
-      tok_iter: 'Generation tok/s',
+      tok_iter: 'Gen tok/s',
       ttft: 'TTFT',
       itl: 'ITL',
     },
     metric: {
       gpu: 'GPU',
       ram: 'Mémoire',
-      vram: 'VRAM',
-      cpu: 'CPU',
       temp: 'Temp',
-      tps: 'TPS',
-      ctx: 'KV cache',
     },
   },
 };
