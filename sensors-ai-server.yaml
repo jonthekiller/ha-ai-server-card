@@ -52,55 +52,51 @@ sensor:
     unit_of_measurement: "°C"
     value_template: "{{ value.strip() | float }}"
 
-  # ── vLLM Status (via status.sh) ──────────────────────
+  # ── vLLM Metrics (via vllm_metrics.sh) ────────────────
+  # Outputs JSON: running, waiting, ttft, itl, tokens, ctx, model, uptime
+  # model = serving model ID from /v1/models (vLLM) or /v1/models (ds4-server)
+  # uptime = seconds since process start
   - platform: command_line
-    name: "AI vLLM Status"
-    command: >
-      ssh -i /config/homeassistant.key
-      -o StrictHostKeyChecking=no
-      jonthekiller@192.168.1.100
-      "cd /home/jonthekiller/docker/models/Qwen3.6-27B-NVFP4-vLLM && sudo ./status.sh"
-    scan_interval: 30
+    name: "Spark vLLM Qwen3.6-27B Metrics"
+    command: "bash /config/scripts/vllm_metrics.sh 10002 'Qwen3.6-27B'"
+    json_attributes:
+      - running
+      - waiting
+      - ttft
+      - itl
+      - tokens
+      - ctx
+      - model
+      - uptime
+    scan_interval: 15
+    value_template: "{{ value_json.running | default(0) }}"
 
-  # ── vLLM Model ────────────────────────────────────────
   - platform: command_line
-    name: "AI vLLM Model"
-    command: >
-      ssh -i /config/homeassistant.key
-      -o StrictHostKeyChecking=no
-      jonthekiller@192.168.1.100
-      "curl -s http://localhost:8000/v1/models | jq -r '.data[0].id // empty' 2>/dev/null || echo unknown"
-    scan_interval: 300
+    name: "Spark vLLM Qwen3.6-35B-A3B Metrics"
+    command: "bash /config/scripts/vllm_metrics.sh 10001 'Qwen3.6-35B'"
+    json_attributes:
+      - running
+      - waiting
+      - ttft
+      - itl
+      - tokens
+      - ctx
+      - model
+      - uptime
+    scan_interval: 15
+    value_template: "{{ value_json.running | default(0) }}"
 
-  # ── vLLM TPS (tokens/sec) ────────────────────────────
   - platform: command_line
-    name: "AI vLLM TPS"
-    command: >
-      ssh -i /config/homeassistant.key
-      -o StrictHostKeyChecking=no
-      jonthekiller@192.168.1.100
-      "curl -s http://localhost:8000/metrics 2>/dev/null | grep 'vllm:prompt_tokens_total' | awk '{print $2}' || echo 0"
-    scan_interval: 10
-    unit_of_measurement: "tok/s"
-    value_template: "{{ value | float }}"
-
-  # ── vLLM Context Length ──────────────────────────────
-  - platform: command_line
-    name: "AI vLLM Context"
-    command: >
-      ssh -i /config/homeassistant.key
-      -o StrictHostKeyChecking=no
-      jonthekiller@192.168.1.100
-      "curl -s http://localhost:8000/v1/models | jq '.data[0].max_model_len // 8192' 2>/dev/null || echo 0"
-    scan_interval: 300
-    value_template: "{{ value | int }}"
-
-  # ── vLLM Uptime ───────────────────────────────────────
-  - platform: command_line
-    name: "AI vLLM Uptime"
-    command: >
-      ssh -i /config/homeassistant.key
-      -o StrictHostKeyChecking=no
-      jonthekiller@192.168.1.100
-      "cd /home/jonthekiller/docker/models/Qwen3.6-27B-NVFP4-vLLM && sudo ./uptime.sh 2>/dev/null || echo unknown"
-    scan_interval: 60
+    name: "Spark vLLM DeepSeek-v4-Flash Metrics"
+    command: "bash /config/scripts/vllm_metrics.sh 10003 'deepseek-v4-flash'"
+    json_attributes:
+      - running
+      - waiting
+      - ttft
+      - itl
+      - tokens
+      - ctx
+      - model
+      - uptime
+    scan_interval: 15
+    value_template: "{{ value_json.running | default(0) }}"
