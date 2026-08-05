@@ -60,34 +60,6 @@ export function formatBytes(bytes: number): string {
 }
 
 /**
- * Format gigabytes
- */
-export function formatGigabytes(bytes: number): string {
-  return formatBytes(bytes * 1024 * 1024);
-}
-
-/**
- * Format temperature with °C
- */
-export function formatTemperature(celsius: number): string {
-  return `${Math.round(celsius)}°C`;
-}
-
-/**
- * Format tokens per second
- */
-export function formatTPS(value: number): string {
-  return `${Math.round(value)} tok/s`;
-}
-
-/**
- * Format context length
- */
-export function formatContext(current: number, max: number): string {
-  return `${current.toLocaleString()} / ${max.toLocaleString()}`;
-}
-
-/**
  * Format uptime seconds to human-readable string (e.g. "2d 3h 15m")
  */
 export function formatUptime(seconds: number): string {

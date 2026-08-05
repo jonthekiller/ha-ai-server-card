@@ -1373,6 +1373,15 @@ function parseService(service) {
   const [domain, svc] = service.split(".");
   return { domain, service: svc };
 }
+function formatUptime(seconds) {
+  if (seconds < 0) return "Unknown";
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor(seconds % 86400 / 3600);
+  const minutes = Math.floor(seconds % 3600 / 60);
+  if (days > 0) return `${days}d ${hours}h ${minutes}m`;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  return `${minutes}m`;
+}
 const translations = {
   en: {
     status: {
@@ -2434,7 +2443,9 @@ let LlmServerCard = class extends i$1 {
   _renderServiceCard(service, options) {
     const status = this._getServiceStatus(service);
     const icon = service.icon || getServiceIcon(service.name);
-    const model = options.show_model !== false && service.model_entity ? this.hass?.states[service.model_entity]?.state : void 0;
+    const modelEntity = service.model_entity ? this.hass?.states[service.model_entity] : void 0;
+    const modelFromMetrics = service.metrics_entity ? this.hass?.states[service.metrics_entity]?.attributes?.model : void 0;
+    const model = options.show_model !== false ? modelEntity?.state || modelFromMetrics : void 0;
     const expanded = this._isServiceExpanded(service.name, !!options.compact);
     return b`
       <div class="service-card" style="--service-color: ${service.color || "var(--primary-color)"}">
@@ -2465,16 +2476,8 @@ let LlmServerCard = class extends i$1 {
         <div class="service-body ${expanded ? "expanded" : ""}">
           <div class="service-body-inner">
             ${options.show_performance !== false ? this._renderPerformance(service, status) : ""}
+            ${this._renderUptime(service, options)}
             ${options.show_actions !== false ? this._renderActions(service, status) : ""}
-            ${options.show_uptime !== false && service.uptime_entity ? b`<div class="service-uptime">
-                    <ha-icon icon="mdi:clock-outline"></ha-icon>
-                    <span>${this.hass?.states[service.uptime_entity]?.state || "—"}</span>
-                    ${this._isEntityUnavailable(this.hass?.states[service.uptime_entity]) ? b`<ha-icon
-                          class="entity-warning"
-                          icon="mdi:alert-circle-outline"
-                          title="Entity unavailable"
-                        ></ha-icon>` : ""}
-                  </div>` : ""}
           </div>
         </div>
       </div>
@@ -2557,6 +2560,25 @@ let LlmServerCard = class extends i$1 {
     }
     if (items.length === 0) return b``;
     return b`<div class="perf-section"><div class="perf-grid">${items}</div></div>`;
+  }
+  _renderUptime(service, options) {
+    if (options.show_uptime === false) return b``;
+    const uptimeEntity = service.uptime_entity ? this.hass?.states[service.uptime_entity] : void 0;
+    const uptimeFromMetrics = service.metrics_entity ? this.hass?.states[service.metrics_entity]?.attributes?.uptime : void 0;
+    const uptimeVal = uptimeEntity?.state || uptimeFromMetrics;
+    if (!uptimeVal && !uptimeEntity) return b``;
+    const isUnavailable = !uptimeVal || this._isEntityUnavailable(uptimeEntity) ? uptimeFromMetrics ? false : true : false;
+    const displayUptime = () => {
+      if (!uptimeVal) return "—";
+      const secs = Number(uptimeVal);
+      if (!isNaN(secs) && secs > 0) return formatUptime(secs);
+      return uptimeVal;
+    };
+    return b`<div class="service-uptime">
+      <ha-icon icon="mdi:clock-outline"></ha-icon>
+      <span>${displayUptime()}</span>
+      ${isUnavailable ? b`<ha-icon class="entity-warning" icon="mdi:alert-circle-outline" title="Entity unavailable"></ha-icon>` : ""}
+    </div>`;
   }
   _renderActions(service, status) {
     const actions = [];
