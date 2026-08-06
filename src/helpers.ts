@@ -26,10 +26,14 @@ export function getServiceIcon(name: string): string {
  */
 export function getStatusIcon(status: ServiceStatus): string {
   switch (status) {
-    case 'running': return 'mdi:check-circle';
-    case 'stopped': return 'mdi:cancel';
-    case 'restarting': return 'mdi:refresh';
-    default: return 'mdi:help-circle';
+    case 'running':
+      return 'mdi:check-circle';
+    case 'stopped':
+      return 'mdi:cancel';
+    case 'restarting':
+      return 'mdi:refresh';
+    default:
+      return 'mdi:help-circle';
   }
 }
 

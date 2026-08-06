@@ -773,7 +773,10 @@ const cardStyles = i$4`
     border-radius: 12px;
     padding: 14px;
     border-left: 4px solid var(--service-color, var(--primary-color, #03a9f4));
-    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.3s ease;
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease,
+      border-color 0.3s ease;
     animation: card-fade-in 0.3s ease-out;
   }
 
@@ -833,7 +836,9 @@ const cardStyles = i$4`
   /* === Service body (expand/collapse) === */
   .service-body {
     overflow: hidden;
-    transition: max-height 0.3s ease, opacity 0.25s ease;
+    transition:
+      max-height 0.3s ease,
+      opacity 0.25s ease;
     max-height: 0;
     opacity: 0;
     pointer-events: none;
@@ -855,7 +860,11 @@ const cardStyles = i$4`
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: color-mix(in srgb, var(--service-color, var(--primary-color, #03a9f4)) 15%, transparent);
+    background: color-mix(
+      in srgb,
+      var(--service-color, var(--primary-color, #03a9f4)) 15%,
+      transparent
+    );
     display: flex;
     align-items: center;
     justify-content: center;
@@ -893,7 +902,9 @@ const cardStyles = i$4`
     font-weight: 500;
     padding: 3px 10px;
     border-radius: 12px;
-    transition: background 0.3s ease, transform 0.3s ease;
+    transition:
+      background 0.3s ease,
+      transform 0.3s ease;
   }
 
   .status-indicator.flash {
@@ -901,11 +912,21 @@ const cardStyles = i$4`
   }
 
   @keyframes status-flash {
-    0% { transform: scale(1); }
-    15% { transform: scale(1.25); }
-    40% { transform: scale(0.95); }
-    70% { transform: scale(1.05); }
-    100% { transform: scale(1); }
+    0% {
+      transform: scale(1);
+    }
+    15% {
+      transform: scale(1.25);
+    }
+    40% {
+      transform: scale(0.95);
+    }
+    70% {
+      transform: scale(1.05);
+    }
+    100% {
+      transform: scale(1);
+    }
   }
 
   .status-indicator.running {
@@ -965,8 +986,15 @@ const cardStyles = i$4`
   }
 
   @keyframes status-pulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.5; transform: scale(0.85); }
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.5;
+      transform: scale(0.85);
+    }
   }
 
   /* === Model badge === */
@@ -1110,7 +1138,9 @@ const cardStyles = i$4`
   .metric-fill {
     height: 100%;
     border-radius: 3px;
-    transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1), background 0.4s ease;
+    transition:
+      width 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      background 0.4s ease;
   }
 
   .metric-fill.normal {
@@ -1259,7 +1289,9 @@ const cardStyles = i$4`
   }
 
   @keyframes spin {
-    to { transform: rotate(360deg); }
+    to {
+      transform: rotate(360deg);
+    }
   }
 
   /* === Empty state === */
@@ -1277,7 +1309,9 @@ const cardStyles = i$4`
     padding: 4px;
     border-radius: 4px;
     color: var(--secondary-text-color, #757575);
-    transition: color 0.2s ease, transform 0.3s ease;
+    transition:
+      color 0.2s ease,
+      transform 0.3s ease;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1524,6 +1558,8 @@ let LlmServerCardEditor = class extends HTMLElement {
     this._container = null;
     this._expandedServices = /* @__PURE__ */ new Set();
     this._serviceTabs = /* @__PURE__ */ new Map();
+    this._servicesStructKey = "";
+    this._syncControls = [];
     this.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent = `
@@ -1555,29 +1591,7 @@ let LlmServerCardEditor = class extends HTMLElement {
         letter-spacing: 0.04em;
         margin-left: 4px;
       }
-      .input {
-        width: 100%;
-        box-sizing: border-box;
-        padding: 8px 12px;
-        border: 1px solid color-mix(in srgb, var(--primary-text-color, #000) 20%, transparent);
-        border-radius: 8px;
-        background: var(--card-background-color, #fff);
-        color: var(--primary-text-color, #000);
-        font-size: 0.9rem;
-        outline: none;
-        transition: border-color 0.2s;
-      }
-      .input:focus {
-        border-color: var(--primary-color, #529cf6);
-        box-shadow: 0 0 0 1px var(--primary-color, #529cf6);
-      }
-      select.input {
-        appearance: none;
-        padding-right: 32px;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M6 8L1 3h10z' fill='%23888'/%3E%3C/svg%3E");
-        background-repeat: no-repeat;
-        background-position: right 10px center;
-      }
+
       .grid {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -1601,6 +1615,9 @@ let LlmServerCardEditor = class extends HTMLElement {
         height: 18px;
         cursor: pointer;
         accent-color: var(--primary-color, #529cf6);
+      }
+      ha-switch.tog-switch {
+        --switch-unchecked-button-color: var(--primary-color, #529cf6);
       }
       .sub-section {
         margin: 8px 0;
@@ -1766,17 +1783,79 @@ let LlmServerCardEditor = class extends HTMLElement {
       options: defaultOptions()
     };
   }
+  // ── Structural change detection ────────────
+  /** Determine if structural state changed (service count, expanded/tabs). */
+  _computeStructKey() {
+    if (!this._config.services) return "";
+    return JSON.stringify([
+      this._config.services.length,
+      [...this._expandedServices].sort(),
+      [...this._serviceTabs].sort((a2, b2) => a2[0] - b2[0])
+    ]);
+  }
+  /** Sync form controls in place without full DOM rebuild. */
+  _syncFormControls() {
+    for (const ctrl of this._syncControls) {
+      if (!ctrl.ctrl.isConnected) {
+        continue;
+      }
+      const val = ctrl.obj[ctrl.key];
+      if (ctrl.ctrl.localName === "ha-textfield") {
+        ctrl.ctrl.value = val != null ? String(val) : "";
+      } else if (ctrl.ctrl.localName === "ha-select") {
+        const haSelect = ctrl.ctrl;
+        const haOptionEls = haSelect.querySelectorAll("mwc-list-item");
+        let matchIdx = 0;
+        haOptionEls.forEach((opt, i3) => {
+          if (opt.textContent?.trim() === String(val)) matchIdx = i3;
+        });
+        haSelect.selected = matchIdx;
+      } else if (ctrl.ctrl.localName === "ha-switch") {
+        ctrl.ctrl.checked = !!val;
+      } else {
+        const input = ctrl.ctrl;
+        if (input.type === "checkbox") {
+          input.checked = !!val;
+        } else if (ctrl.type === "number") {
+          input.value = val != null ? String(val) : "";
+        } else {
+          input.value = val ?? "";
+        }
+      }
+    }
+    const services = this._config.services || [];
+    services.forEach((service, idx) => {
+      const span = this._container?.querySelector(
+        `[data-service-name="${idx}"]`
+      );
+      if (span) {
+        span.textContent = service.name || `Service ${idx + 1}`;
+      }
+    });
+    this._syncControls = this._syncControls.filter((c2) => c2.ctrl.isConnected);
+  }
+  /** Register a form control for in-place sync. */
+  _track(control, obj, key, type) {
+    this._syncControls.push({ ctrl: control, obj, key, type });
+  }
   // ── Rendering ─────────────────────────────────
   _render() {
     const container = this._container;
     if (!container) return;
-    container.innerHTML = "";
     const c2 = this._config;
     if (!c2 || Object.keys(c2).length === 0) {
       container.textContent = "Loading...";
       return;
     }
-    container.appendChild(this._makeField("title", "Card Title", "text", "", false, this._config));
+    const structKey = this._computeStructKey();
+    if (structKey === this._servicesStructKey && this._syncControls.length > 0) {
+      this._syncFormControls();
+      return;
+    }
+    this._servicesStructKey = structKey;
+    this._syncControls = [];
+    container.innerHTML = "";
+    container.appendChild(this._makeField("title", "Card Title", "text", "AI Server", false, this._config));
     container.appendChild(this._makeSection("Server"));
     const server = c2.server || defaultServer();
     container.appendChild(
@@ -1821,12 +1900,7 @@ let LlmServerCardEditor = class extends HTMLElement {
     container.appendChild(this._makeSection("Server Metrics"));
     const serverMetricsDiv = document.createElement("div");
     serverMetricsDiv.className = "grid";
-    [
-      "show_server_metrics",
-      "show_gpu",
-      "show_ram",
-      "show_temp"
-    ].forEach((key) => {
+    ["show_server_metrics", "show_gpu", "show_ram", "show_temp"].forEach((key) => {
       let label = key.replace("show_", "").replace("_", " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
       if (key === "show_server_metrics") label = "GPU / RAM / Temp";
       serverMetricsDiv.appendChild(this._makeToggle(key, label, opts));
@@ -1835,11 +1909,7 @@ let LlmServerCardEditor = class extends HTMLElement {
     container.appendChild(this._makeSection("Service Display"));
     const serviceGrid = document.createElement("div");
     serviceGrid.className = "grid";
-    [
-      "show_model",
-      "show_uptime",
-      "show_actions"
-    ].forEach((key) => {
+    ["show_model", "show_uptime", "show_actions"].forEach((key) => {
       let label = key.replace("show_", "").replace("_", " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
       serviceGrid.appendChild(this._makeToggle(key, label, opts));
     });
@@ -1883,6 +1953,7 @@ let LlmServerCardEditor = class extends HTMLElement {
     left.appendChild(chevron);
     const nameSpan = document.createElement("span");
     nameSpan.className = "service-title-text";
+    nameSpan.dataset.serviceName = String(index);
     nameSpan.textContent = service.name || `Service ${index + 1}`;
     nameSpan.addEventListener("dblclick", (e2) => {
       e2.stopPropagation();
@@ -1935,7 +2006,6 @@ let LlmServerCardEditor = class extends HTMLElement {
     if (!parent) return;
     parent.removeChild(span);
     const input = document.createElement("input");
-    input.className = "input";
     input.value = service.name || "";
     input.style.width = "100%";
     const finish = () => {
@@ -2035,7 +2105,7 @@ let LlmServerCardEditor = class extends HTMLElement {
     const hint = document.createElement("div");
     hint.className = "label";
     hint.style.marginBottom = "8px";
-    hint.textContent = "Entity IDs (leave blank if not needed)";
+    hint.textContent = "_entity IDs (leave blank if not needed)";
     container.appendChild(hint);
     const perfLabel = document.createElement("div");
     perfLabel.className = "label";
@@ -2109,26 +2179,50 @@ let LlmServerCardEditor = class extends HTMLElement {
   _makeField(key, label, type, placeholder, isInt, obj) {
     const fieldDiv = document.createElement("div");
     fieldDiv.className = "field";
+    const useField = customElements.get("ha-textfield") !== void 0;
+    let valueEl = null;
+    const update = () => {
+      if (!valueEl) return;
+      const raw = valueEl.value ?? "";
+      const val = type === "number" ? Number(raw) > 0 ? Number(raw) : "" : raw;
+      obj[key] = val === "" || val === null ? void 0 : val;
+      this._fireConfigChanged();
+    };
+    if (useField) {
+      const tf = document.createElement("ha-textfield");
+      valueEl = tf;
+      tf.setAttribute("label", label);
+      tf.setAttribute("name", key);
+      tf.setAttribute("fullwidth", "");
+      if (type === "number") {
+        tf.setAttribute("type", "number");
+        tf.setAttribute("min", isInt ? "1" : "0");
+      } else {
+        tf.setAttribute("type", "text");
+      }
+      tf.setAttribute("placeholder", placeholder || "");
+      tf.value = obj[key] ?? "";
+      tf.addEventListener("valuechanged", update);
+      tf.addEventListener("change", update);
+      fieldDiv.appendChild(tf);
+      this._track(tf, obj, key, type);
+      return fieldDiv;
+    }
     const labelEl = document.createElement("label");
     labelEl.className = "label";
     labelEl.textContent = label;
-    const input = document.createElement("input");
-    input.className = "input";
-    input.type = type;
-    input.placeholder = placeholder;
-    input.value = obj[key] ?? "";
+    const fallbackInput = document.createElement("input");
+    valueEl = fallbackInput;
+    fallbackInput.type = type;
+    fallbackInput.placeholder = placeholder;
+    fallbackInput.value = obj[key] ?? "";
     if (type === "number") {
-      input.min = isInt ? "1" : "0";
+      fallbackInput.min = isInt ? "1" : "0";
     }
-    input.addEventListener("input", () => {
-      const numVal = type === "number" ? Number(input.value) : 0;
-      const strVal = type !== "number" ? input.value : void 0;
-      const finalVal = numVal > 0 ? numVal : strVal;
-      obj[key] = finalVal === "" || finalVal === null ? void 0 : finalVal;
-      this._fireConfigChanged();
-    });
+    fallbackInput.addEventListener("change", update);
     fieldDiv.appendChild(labelEl);
-    fieldDiv.appendChild(input);
+    fieldDiv.appendChild(fallbackInput);
+    this._track(fallbackInput, obj, key, type);
     return fieldDiv;
   }
   _makeSelect(key, label, options, obj) {
@@ -2137,41 +2231,43 @@ let LlmServerCardEditor = class extends HTMLElement {
     const labelEl = document.createElement("label");
     labelEl.className = "label";
     labelEl.textContent = label;
-    const select = document.createElement("select");
-    select.className = "input";
+    const haSelect = document.createElement("ha-select");
+    haSelect.label = label;
+    const currentVal = obj[key] ?? options[0]?.value ?? "";
+    const selectedIdx = options.findIndex((o2) => o2.value === currentVal);
     options.forEach((opt) => {
-      const option = document.createElement("option");
-      option.value = opt.value;
-      option.textContent = opt.label;
-      if (obj[key] === opt.value) option.selected = true;
-      select.appendChild(option);
+      const item = document.createElement("mwc-list-item");
+      item.textContent = opt.label;
+      haSelect.appendChild(item);
     });
-    select.addEventListener("change", () => {
-      obj[key] = select.value;
+    haSelect.selected = selectedIdx;
+    haSelect.addEventListener("change", () => {
+      const idx = haSelect.selected ?? 0;
+      const val = options[idx]?.value ?? options[0]?.value;
+      obj[key] = val;
       this._fireConfigChanged();
     });
     fieldDiv.appendChild(labelEl);
-    fieldDiv.appendChild(select);
+    fieldDiv.appendChild(haSelect);
+    this._track(haSelect, obj, key, "select");
     return fieldDiv;
   }
   _makeToggle(key, label, obj) {
     const div = document.createElement("div");
-    div.className = "tog";
     const lbl = document.createElement("label");
     lbl.className = "tog-label";
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.className = "checkbox";
-    cb.checked = !!obj[key];
-    cb.addEventListener("change", () => {
-      obj[key] = cb.checked ? true : false;
+    const sw = document.createElement("ha-switch");
+    sw.checked = !!obj[key];
+    sw.addEventListener("change", () => {
+      obj[key] = sw.checked === true ? true : false;
       this._fireConfigChanged();
     });
     const span = document.createElement("span");
     span.textContent = label;
-    lbl.appendChild(cb);
+    lbl.appendChild(sw);
     lbl.appendChild(span);
     div.appendChild(lbl);
+    this._track(sw, obj, key, "switch");
     return div;
   }
   // ── Section helpers ─────────────────────────
@@ -2577,7 +2673,11 @@ let LlmServerCard = class extends i$1 {
     return b`<div class="service-uptime">
       <ha-icon icon="mdi:clock-outline"></ha-icon>
       <span>${displayUptime()}</span>
-      ${isUnavailable ? b`<ha-icon class="entity-warning" icon="mdi:alert-circle-outline" title="Entity unavailable"></ha-icon>` : ""}
+      ${isUnavailable ? b`<ha-icon
+              class="entity-warning"
+              icon="mdi:alert-circle-outline"
+              title="Entity unavailable"
+            ></ha-icon>` : ""}
     </div>`;
   }
   _renderActions(service, status) {

@@ -63,6 +63,14 @@ function customElement(name: string) {
   };
 }
 
+/** Tracks a form control for in-place value sync on subsequent renders */
+interface SyncedControl {
+  readonly ctrl: HTMLElement;
+  readonly obj: Record<string, any>;
+  readonly key: string;
+  readonly type: string;
+}
+
 @customElement(EDITOR_NAME)
 export class LlmServerCardEditor extends HTMLElement {
   public hass?: any;
@@ -73,6 +81,10 @@ export class LlmServerCardEditor extends HTMLElement {
   private _container: HTMLDivElement | null = null;
   private _expandedServices = new Set<number>();
   private _serviceTabs = new Map<number, string>();
+  private _servicesStructKey = '';
+
+  // Tracked form controls for in-place value sync.
+  private _syncControls: SyncedControl[] = [];
 
   public setConfig(config: LlmServerCardConfig): void {
     this._config = { ...config };
@@ -133,29 +145,7 @@ export class LlmServerCardEditor extends HTMLElement {
         letter-spacing: 0.04em;
         margin-left: 4px;
       }
-      .input {
-        width: 100%;
-        box-sizing: border-box;
-        padding: 8px 12px;
-        border: 1px solid color-mix(in srgb, var(--primary-text-color, #000) 20%, transparent);
-        border-radius: 8px;
-        background: var(--card-background-color, #fff);
-        color: var(--primary-text-color, #000);
-        font-size: 0.9rem;
-        outline: none;
-        transition: border-color 0.2s;
-      }
-      .input:focus {
-        border-color: var(--primary-color, #529cf6);
-        box-shadow: 0 0 0 1px var(--primary-color, #529cf6);
-      }
-      select.input {
-        appearance: none;
-        padding-right: 32px;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M6 8L1 3h10z' fill='%23888'/%3E%3C/svg%3E");
-        background-repeat: no-repeat;
-        background-position: right 10px center;
-      }
+
       .grid {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -179,6 +169,9 @@ export class LlmServerCardEditor extends HTMLElement {
         height: 18px;
         cursor: pointer;
         accent-color: var(--primary-color, #529cf6);
+      }
+      ha-switch.tog-switch {
+        --switch-unchecked-button-color: var(--primary-color, #529cf6);
       }
       .sub-section {
         margin: 8px 0;
@@ -334,12 +327,76 @@ export class LlmServerCardEditor extends HTMLElement {
     };
   }
 
+  // ── Structural change detection ────────────
+
+  /** Determine if structural state changed (service count, expanded/tabs). */
+  private _computeStructKey(): string {
+    if (!this._config.services) return '';
+    return JSON.stringify([
+      this._config.services.length,
+      [...this._expandedServices].sort(),
+      [...this._serviceTabs].sort((a, b) => a[0] - b[0]),
+    ]);
+  }
+
+  /** Sync form controls in place without full DOM rebuild. */
+  private _syncFormControls(): void {
+    for (const ctrl of this._syncControls) {
+      if (!(ctrl.ctrl as HTMLElement).isConnected) {
+        continue;
+      }
+
+      const val = ctrl.obj[ctrl.key];
+      if (ctrl.ctrl.localName === 'ha-textfield') {
+        (ctrl.ctrl as any).value = val != null ? String(val) : '';
+      } else if (ctrl.ctrl.localName === 'ha-select') {
+        // ha-select: update selected index by matching value to option list
+        const haSelect = ctrl.ctrl as any;
+        const haOptionEls = haSelect.querySelectorAll('mwc-list-item');
+        let matchIdx = 0;
+        haOptionEls.forEach((opt: any, i: number) => {
+          if (opt.textContent?.trim() === String(val)) matchIdx = i;
+        });
+        haSelect.selected = matchIdx;
+      } else if (ctrl.ctrl.localName === 'ha-switch') {
+        (ctrl.ctrl as any).checked = !!val;
+      } else {
+        const input = ctrl.ctrl as HTMLInputElement;
+        if (input.type === 'checkbox') {
+          input.checked = !!val;
+        } else if (ctrl.type === 'number') {
+          input.value = val != null ? String(val) : '';
+        } else {
+          input.value = val ?? '';
+        }
+      }
+    }
+
+    // Update service header name spans
+    const services = this._config.services || [];
+    services.forEach((service: ServiceConfig, idx: number) => {
+      const span = this._container?.querySelector(
+        `[data-service-name="${idx}"]`,
+      ) as HTMLSpanElement | null;
+      if (span) {
+        span.textContent = service.name || `Service ${idx + 1}`;
+      }
+    });
+
+    // Prune dead references
+    this._syncControls = this._syncControls.filter((c) => (c.ctrl as HTMLElement).isConnected);
+  }
+
+  /** Register a form control for in-place sync. */
+  private _track(control: HTMLElement, obj: Record<string, any>, key: string, type: string): void {
+    this._syncControls.push({ ctrl: control, obj, key, type });
+  }
+
   // ── Rendering ─────────────────────────────────
 
   private _render(): void {
     const container = this._container;
     if (!container) return;
-    container.innerHTML = '';
 
     const c = this._config;
     if (!c || Object.keys(c).length === 0) {
@@ -347,8 +404,21 @@ export class LlmServerCardEditor extends HTMLElement {
       return;
     }
 
+    // Structural change detection: only rebuild when layout matters
+    const structKey = this._computeStructKey();
+    if (structKey === this._servicesStructKey && this._syncControls.length > 0) {
+      // Only data values changed — sync form controls in place
+      this._syncFormControls();
+      return;
+    }
+
+    // Structural change — full rebuild
+    this._servicesStructKey = structKey;
+    this._syncControls = [];
+    container.innerHTML = '';
+
     // Title
-    container.appendChild(this._makeField('title', 'Card Title', 'text', '', false, this._config));
+    container.appendChild(this._makeField('title', 'Card Title', 'text', 'AI Server', false, this._config));
 
     // Server section
     container.appendChild(this._makeSection('Server'));
@@ -405,12 +475,7 @@ export class LlmServerCardEditor extends HTMLElement {
     container.appendChild(this._makeSection('Server Metrics'));
     const serverMetricsDiv = document.createElement('div');
     serverMetricsDiv.className = 'grid';
-    [
-      'show_server_metrics',
-      'show_gpu',
-      'show_ram',
-      'show_temp',
-    ].forEach((key) => {
+    ['show_server_metrics', 'show_gpu', 'show_ram', 'show_temp'].forEach((key) => {
       let label = key
         .replace('show_', '')
         .replace('_', ' ')
@@ -424,11 +489,7 @@ export class LlmServerCardEditor extends HTMLElement {
     container.appendChild(this._makeSection('Service Display'));
     const serviceGrid = document.createElement('div');
     serviceGrid.className = 'grid';
-    [
-      'show_model',
-      'show_uptime',
-      'show_actions',
-    ].forEach((key) => {
+    ['show_model', 'show_uptime', 'show_actions'].forEach((key) => {
       let label = key
         .replace('show_', '')
         .replace('_', ' ')
@@ -497,6 +558,7 @@ export class LlmServerCardEditor extends HTMLElement {
     // Service name (editable inline)
     const nameSpan = document.createElement('span');
     nameSpan.className = 'service-title-text';
+    nameSpan.dataset.serviceName = String(index);
     nameSpan.textContent = service.name || `Service ${index + 1}`;
 
     // Double-click to edit name
@@ -565,7 +627,6 @@ export class LlmServerCardEditor extends HTMLElement {
     parent.removeChild(span);
 
     const input = document.createElement('input');
-    input.className = 'input';
     input.value = service.name || '';
     input.style.width = '100%';
 
@@ -684,7 +745,7 @@ export class LlmServerCardEditor extends HTMLElement {
     const hint = document.createElement('div');
     hint.className = 'label';
     hint.style.marginBottom = '8px';
-    hint.textContent = 'Entity IDs (leave blank if not needed)';
+    hint.textContent = '_entity IDs (leave blank if not needed)';
     container.appendChild(hint);
 
     // vLLM performance metrics
@@ -782,28 +843,57 @@ export class LlmServerCardEditor extends HTMLElement {
     const fieldDiv = document.createElement('div');
     fieldDiv.className = 'field';
 
+    // Try ha-textfield (HA native component); fall back to native <input>
+    const useField = customElements.get('ha-textfield') !== undefined;
+    let valueEl: HTMLElement | null = null;
+
+    const update = () => {
+      if (!valueEl) return;
+      const raw = (valueEl as any).value ?? '';
+      const val = type === 'number' ? (Number(raw) > 0 ? Number(raw) : '') : raw;
+      (obj as any)[key] = val === '' || val === null ? undefined : val;
+      this._fireConfigChanged();
+    };
+
+    if (useField) {
+      const tf = document.createElement('ha-textfield') as HTMLElement;
+      valueEl = tf;
+      tf.setAttribute('label', label);
+      tf.setAttribute('name', key);
+      tf.setAttribute('fullwidth', '');
+      if (type === 'number') {
+        tf.setAttribute('type', 'number');
+        tf.setAttribute('min', isInt ? '1' : '0');
+      } else {
+        tf.setAttribute('type', 'text');
+      }
+      tf.setAttribute('placeholder', placeholder || '');
+      (tf as HTMLElement & { value?: string }).value = obj[key] ?? '';
+      tf.addEventListener('valuechanged', update);
+      tf.addEventListener('change', update);
+      fieldDiv.appendChild(tf);
+      this._track(tf, obj, key, type);
+      return fieldDiv;
+    }
+
+    // Fallback: native input
     const labelEl = document.createElement('label');
     labelEl.className = 'label';
     labelEl.textContent = label;
 
-    const input = document.createElement('input');
-    input.className = 'input';
-    input.type = type;
-    input.placeholder = placeholder;
-    input.value = obj[key] ?? '';
+    const fallbackInput = document.createElement('input') as HTMLInputElement;
+    valueEl = fallbackInput;
+    fallbackInput.type = type;
+    fallbackInput.placeholder = placeholder;
+    fallbackInput.value = obj[key] ?? '';
     if (type === 'number') {
-      input.min = isInt ? '1' : '0';
+      fallbackInput.min = isInt ? '1' : '0';
     }
-    input.addEventListener('input', () => {
-      const numVal = type === 'number' ? Number(input.value) : 0;
-      const strVal = type !== 'number' ? input.value : undefined;
-      const finalVal = numVal > 0 ? numVal : strVal;
-      obj[key] = (finalVal === '' || finalVal === null) ? undefined : finalVal;
-      this._fireConfigChanged();
-    });
+    fallbackInput.addEventListener('change', update);
 
     fieldDiv.appendChild(labelEl);
-    fieldDiv.appendChild(input);
+    fieldDiv.appendChild(fallbackInput);
+    this._track(fallbackInput as HTMLElement, obj, key, type);
     return fieldDiv;
   }
 
@@ -820,47 +910,50 @@ export class LlmServerCardEditor extends HTMLElement {
     labelEl.className = 'label';
     labelEl.textContent = label;
 
-    const select = document.createElement('select');
-    select.className = 'input';
+    const haSelect = document.createElement('ha-select');
+    (haSelect as any).label = label;
+    const currentVal = obj[key] ?? options[0]?.value ?? '';
+    const selectedIdx = options.findIndex((o) => o.value === currentVal);
     options.forEach((opt) => {
-      const option = document.createElement('option');
-      option.value = opt.value;
-      option.textContent = opt.label;
-      if (obj[key] === opt.value) option.selected = true;
-      select.appendChild(option);
+      const item = document.createElement('mwc-list-item');
+      item.textContent = opt.label;
+      haSelect.appendChild(item);
     });
-    select.addEventListener('change', () => {
-      obj[key] = select.value;
+    // Set selection AFTER building options (fix: was setting during loop causing NaN)
+    (haSelect as any).selected = selectedIdx;
+    haSelect.addEventListener('change', () => {
+      const idx = (haSelect as any).selected ?? 0;
+      const val = options[idx]?.value ?? options[0]?.value;
+      obj[key] = val;
       this._fireConfigChanged();
     });
 
     fieldDiv.appendChild(labelEl);
-    fieldDiv.appendChild(select);
+    fieldDiv.appendChild(haSelect);
+    this._track(haSelect, obj, key, 'select');
     return fieldDiv;
   }
 
   private _makeToggle(key: string, label: string, obj: Record<string, any>): HTMLDivElement {
     const div = document.createElement('div');
-    div.className = 'tog';
 
     const lbl = document.createElement('label');
     lbl.className = 'tog-label';
 
-    const cb = document.createElement('input');
-    cb.type = 'checkbox';
-    cb.className = 'checkbox';
-    cb.checked = !!(obj as any)[key];
-    cb.addEventListener('change', () => {
-      (obj as any)[key] = cb.checked ? true : false;
+    const sw = document.createElement('ha-switch');
+    (sw as any).checked = !!(obj as any)[key];
+    sw.addEventListener('change', () => {
+      (obj as any)[key] = (sw as any).checked === true ? true : false;
       this._fireConfigChanged();
     });
 
     const span = document.createElement('span');
     span.textContent = label;
 
-    lbl.appendChild(cb);
+    lbl.appendChild(sw);
     lbl.appendChild(span);
     div.appendChild(lbl);
+    this._track(sw, obj, key, 'switch');
     return div;
   }
 
