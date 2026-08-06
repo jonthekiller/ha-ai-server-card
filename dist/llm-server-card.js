@@ -1519,10 +1519,7 @@ function defaultServer() {
   return { name: "Inference Server", connection_type: "shell_command" };
 }
 function defaultService(index) {
-  return {
-    name: `Service ${index}`,
-    container: `service-${index}`
-  };
+  return { name: `Service ${index}`, container: `service-${index}` };
 }
 function defaultOptions() {
   return {
@@ -1545,267 +1542,65 @@ function defaultOptions() {
 }
 function customElement(name) {
   return function(cls) {
-    if (!customElements.get(name)) {
-      customElements.define(name, cls);
-    }
+    if (!customElements.get(name)) customElements.define(name, cls);
     return cls;
   };
 }
+function deepClone(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
 let LlmServerCardEditor = class extends HTMLElement {
+  /* ── Constructor ─────────────────────────────── */
   constructor() {
     super();
     this._config = { type: "" };
     this._container = null;
     this._expandedServices = /* @__PURE__ */ new Set();
     this._serviceTabs = /* @__PURE__ */ new Map();
-    this._servicesStructKey = "";
-    this._syncControls = [];
+    this._lastConfigId = 0;
     this.attachShadow({ mode: "open" });
     const style = document.createElement("style");
-    style.textContent = `
-      :host {
-        display: block;
-        font-family: var(--paper-font-body_-_font-family, -apple-system, BlinkMacSystemFont, sans-serif);
-      }
-      .form { padding: 8px 0; }
-      .section {
-        font-size: 0.75rem;
-        font-weight: 600;
-        color: var(--primary-color, #529cf6);
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        margin: 16px 0 8px 4px;
-      }
-      .section:first-child { margin-top: 0; }
-      .field {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        margin-bottom: 8px;
-      }
-      .label {
-        font-size: 0.7rem;
-        color: var(--secondary-text-color, #888);
-        font-weight: 500;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        margin-left: 4px;
-      }
-
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-        gap: 8px;
-        margin-bottom: 8px;
-      }
-      .tog {
-        display: flex;
-        align-items: center;
-        padding: 6px 0;
-        font-size: 0.85rem;
-      }
-      .tog-label {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        cursor: pointer;
-      }
-      .checkbox {
-        width: 32px;
-        height: 18px;
-        cursor: pointer;
-        accent-color: var(--primary-color, #529cf6);
-      }
-      ha-switch.tog-switch {
-        --switch-unchecked-button-color: var(--primary-color, #529cf6);
-      }
-      .sub-section {
-        margin: 8px 0;
-        padding: 12px;
-        border: 1px solid color-mix(in srgb, var(--primary-text-color, #000) 10%, transparent);
-        border-radius: 8px;
-        background: color-mix(in srgb, var(--card-background-color, #fff) 95%, var(--primary-text-color, #000) 5%);
-      }
-      .service-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        cursor: pointer;
-        padding: 8px 6px;
-        background: color-mix(in srgb, var(--card-background-color, #fff) 90%, var(--primary-text-color, #000) 10%);
-        border-radius: 8px;
-        border: 1px solid color-mix(in srgb, var(--primary-text-color, #000) 10%, transparent);
-        margin-bottom: 4px;
-        transition: background 0.15s;
-      }
-      .service-header:hover {
-        background: color-mix(in srgb, var(--primary-color, #529cf6) 8%, var(--card-background-color, #fff) 92%);
-      }
-      .service-header-left {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex: 1;
-        min-width: 0;
-      }
-      .service-chevron {
-        color: var(--primary-color, #529cf6);
-        transition: transform 0.2s;
-        font-size: 1.1rem;
-      }
-      .service-chevron.open {
-        transform: rotate(180deg);
-      }
-      .service-title-text {
-        flex: 1;
-        font-size: 0.95rem;
-        font-weight: 600;
-        color: var(--primary-text-color, #000);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .service-body {
-        padding: 8px 8px 4px;
-      }
-      .tabs {
-        display: flex;
-        gap: 0;
-        margin-bottom: 10px;
-        border-bottom: 2px solid color-mix(in srgb, var(--primary-text-color, #000) 10%, transparent);
-      }
-      .tab {
-        padding: 6px 14px;
-        font-size: 0.8rem;
-        font-weight: 500;
-        color: var(--secondary-text-color, #888);
-        cursor: pointer;
-        border-bottom: 2px solid transparent;
-        margin-bottom: -2px;
-        transition: color 0.15s, border-color 0.15s;
-        text-transform: uppercase;
-        letter-spacing: 0.03em;
-      }
-      .tab:hover {
-        color: var(--primary-color, #529cf6);
-      }
-      .tab.active {
-        color: var(--primary-color, #529cf6);
-        border-bottom-color: var(--primary-color, #529cf6);
-      }
-      .btn-remove {
-        background: color-mix(in srgb, #f44336 15%, transparent);
-        border: none;
-        color: #f44336;
-        border-radius: 6px;
-        padding: 6px 12px;
-        font-size: 0.8rem;
-        cursor: pointer;
-        font-weight: 500;
-      }
-      .btn-remove:hover {
-        background: color-mix(in srgb, #f44336 25%, transparent);
-      }
-      .btn-add {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        background: color-mix(in srgb, var(--primary-color, #529cf6) 12%, transparent);
-        border: 1px solid var(--primary-color, #529cf6);
-        color: var(--primary-color, #529cf6);
-        border-radius: 8px;
-        padding: 8px 16px;
-        font-size: 0.85rem;
-        font-weight: 500;
-        cursor: pointer;
-        margin-top: 8px;
-        width: 100%;
-        justify-content: center;
-      }
-      .btn-add:hover {
-        background: color-mix(in srgb, var(--primary-color, #529cf6) 20%, transparent);
-      }
-      .help-box {
-        margin-top: 16px;
-        padding: 12px;
-        background: color-mix(in srgb, var(--primary-color, #529cf6) 6%, transparent);
-        border-radius: 8px;
-        font-size: 0.8rem;
-        color: var(--secondary-text-color, #757575);
-        line-height: 1.5;
-      }
-      .help-box strong {
-        color: var(--primary-text-color, #000);
-      }
-      .entity-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-      }
-    `;
+    style.textContent = this.styles();
     this.shadowRoot.appendChild(style);
     const container = document.createElement("div");
     container.className = "form";
     this.shadowRoot.appendChild(container);
     this._container = container;
   }
+  /* ── setConfig (called by HA on every edit) ──── */
   setConfig(config) {
-    this._config = JSON.parse(JSON.stringify({
-      type: config.type,
-      title: config.title,
-      server: {
-        ...config.server,
-        metrics: { ...config.server?.metrics }
-      },
-      services: config.services?.map((s2) => ({ ...s2 })) ?? [],
-      options: {
-        show_server_metrics: config.options?.show_server_metrics ?? true,
-        show_gpu: config.options?.show_gpu ?? true,
-        show_ram: config.options?.show_ram ?? true,
-        show_temp: config.options?.show_temp ?? true,
-        show_uptime: config.options?.show_uptime ?? true,
-        show_model: config.options?.show_model ?? true,
-        show_actions: config.options?.show_actions ?? true,
-        show_performance: config.options?.show_performance ?? true,
-        show_running: config.options?.show_running ?? true,
-        show_waiting: config.options?.show_waiting ?? true,
-        show_tok_iter: config.options?.show_tok_iter ?? true,
-        show_ttft: config.options?.show_ttft ?? true,
-        show_itl: config.options?.show_itl ?? true,
-        refresh_interval: config.options?.refresh_interval ?? 30,
-        compact: config.options?.compact ?? false
-      }
-    }));
-    if (!this._config.server) this._config.server = defaultServer();
-    if (!this._config.services || !Array.isArray(this._config.services) || this._config.services.length === 0) {
-      this._config.services = [defaultService(1)];
+    this._lastConfigId++;
+    const cloned = deepClone(config);
+    if (!cloned.server) cloned.server = defaultServer();
+    if (!Array.isArray(cloned.services) || cloned.services.length === 0) {
+      cloned.services = [defaultService(1)];
+      this._expandedServices.clear();
       this._expandedServices.add(0);
+      this._serviceTabs.clear();
+      this._serviceTabs.set(0, "basic");
     } else {
-      this._config.services.forEach((_2, i3) => {
+      cloned.services.forEach((_2, i3) => {
         if (!this._expandedServices.has(i3) && !this._serviceTabs.has(i3)) {
           this._expandedServices.add(i3);
           this._serviceTabs.set(i3, "basic");
         }
       });
     }
-    if (!this._config.options) this._config.options = defaultOptions();
-    if (!this._config.server.metrics) {
-      this._config.server.metrics = {};
-    } else {
-      this._config.server.metrics = {
-        ...this._config.server.metrics
-      };
+    if (!cloned.options) cloned.options = defaultOptions();
+    if (!cloned.server.metrics) {
+      cloned.server.metrics = {};
     }
+    this._config = cloned;
     this._render();
   }
-  // ── Paul's Frontend API ─────────────────────
+  /* ── Paul's Frontend API ─────────────────────── */
   static async getConfigElement() {
     if (!customElements.get(EDITOR_NAME)) {
       customElements.define(EDITOR_NAME, LlmServerCardEditor);
     }
     return document.createElement(EDITOR_NAME);
   }
-  static getStubConfig(_hass, _entities) {
+  static getStubConfig() {
     return {
       type: `custom:${EDITOR_NAME}`,
       title: "AI Server",
@@ -1814,104 +1609,35 @@ let LlmServerCardEditor = class extends HTMLElement {
       options: defaultOptions()
     };
   }
-  // ── Structural change detection ────────────
-  /** Determine if structural state changed (service count, expanded/tabs). */
-  _computeStructKey() {
-    if (!this._config.services) return "";
-    return JSON.stringify([
-      this._config.services.length,
-      [...this._expandedServices].sort(),
-      [...this._serviceTabs].sort((a2, b2) => a2[0] - b2[0])
-    ]);
+  /* ── Mutation helpers ────────────────────────── */
+  // Mutate this._config immutably, emit config-changed.
+  // HA will call setConfig again with a fresh frozen copy.
+  _setOption(key, value) {
+    this._config.options = { ...this._config.options, [key]: value };
+    this._fireConfigChanged();
   }
-  /** Sync form controls in place without full DOM rebuild. */
-  _syncFormControls() {
-    this._rebuildTrackedControls();
+  _setServer(key, value) {
+    this._config.server = { ...this._config.server, [key]: value };
+    this._fireConfigChanged();
   }
-  /** Rebuild the tracked controls list by walking existing DOM. */
-  _rebuildTrackedControls() {
-    if (!this._container) return;
-    this._syncControls = [];
-    const textfields = [...this._container.querySelectorAll("ha-textfield")];
-    for (const tf of textfields) {
-      let name = tf.getAttribute("name");
-      const type = tf.getAttribute("type") ?? "text";
-      let target = this._config;
-      if (name && name.includes("server.")) {
-        const k2 = name.replace("server.", "");
-        target = this._config.server || {};
-        name = k2;
-      } else if (name && name.includes("options.")) {
-        const k2 = name.replace("options.", "");
-        target = this._config.options || {};
-        name = k2;
-      } else if (name && this._config.services) {
-        const svcIdx = tf.dataset?.svcIdx;
-        if (svcIdx != null) {
-          target = this._config.services[Number(svcIdx)] || {};
-        }
-      }
-      if (name && target) {
-        const val = target[name];
-        tf.value = val != null ? String(val) : "";
-        this._track(tf, target, name, type === "number" ? "number" : "text");
-      }
-    }
-    const selects = [...this._container.querySelectorAll("ha-select")];
-    for (const haSelect of selects) {
-      const dataKey = haSelect.dataset?.syncKey;
-      const dataObj = haSelect.dataset?.syncObj;
-      if (dataKey) {
-        let target = this._config;
-        if (dataObj === "server") target = this._config.server || {};
-        else if (dataObj === "options")
-          target = this._config.options || {};
-        const val = target[dataKey];
-        const items = haSelect.querySelectorAll("mwc-list-item");
-        let matchIdx = 0;
-        items.forEach((opt, i3) => {
-          const mwcText = opt.textContent?.trim() ?? "";
-          const valText = String(val);
-          if (mwcText === valText) matchIdx = i3;
-        });
-        haSelect.selected = matchIdx;
-        this._track(haSelect, target, dataKey, "select");
-      }
-    }
-    const switches = [...this._container.querySelectorAll("ha-switch")];
-    for (const sw of switches) {
-      const dataKey = sw.dataset?.syncKey;
-      const dataObj = sw.dataset?.syncObj;
-      if (dataKey) {
-        let target = this._config;
-        if (dataObj === "server") target = this._config.server || {};
-        else if (dataObj === "options")
-          target = this._config.options || {};
-        else if (dataObj === "service") {
-          const idx = Number(sw.dataset?.svcIdx);
-          if (!Number.isNaN(idx) && this._config.services) {
-            target = this._config.services[idx] || {};
-          }
-        }
-        sw.checked = target[dataKey];
-        this._track(sw, target, dataKey, "switch");
-      }
-    }
-    const services = this._config.services || [];
-    services.forEach((service, idx) => {
-      const span = this._container?.querySelector(
-        `[data-service-name="${idx}"]`
-      );
-      if (span) {
-        span.textContent = service.name || `Service ${idx + 1}`;
-      }
-    });
+  _setServerMetric(key, value) {
+    this._config.server.metrics = {
+      ...this._config.server.metrics,
+      [key]: value
+    };
+    this._fireConfigChanged();
   }
-  /** Register a form control for in-place sync. */
-  _track(control, obj, key, type) {
-    this._syncControls.push({ ctrl: control, obj, key, type });
+  _setService(idx, key, value) {
+    const services = [...this._config.services];
+    services[idx] = { ...services[idx], [key]: value };
+    this._config.services = services;
+    this._fireConfigChanged();
   }
-  // ── Rendering ─────────────────────────────────
+  _setTitle(value) {
+    this._config.title = value;
+    this._fireConfigChanged();
+  }
+  /* ── Rendering ───────────────────────────────── */
   _render() {
     const container = this._container;
     if (!container) return;
@@ -1920,94 +1646,75 @@ let LlmServerCardEditor = class extends HTMLElement {
       container.textContent = "Loading...";
       return;
     }
-    const structKey = this._computeStructKey();
-    if (structKey === this._servicesStructKey && this._syncControls.length > 0) {
-      this._syncFormControls();
-      return;
-    }
-    this._servicesStructKey = structKey;
-    this._syncControls = [];
     container.innerHTML = "";
-    container.appendChild(
-      this._makeField("title", "Card Title", "text", "AI Server", false, this._config)
-    );
-    container.appendChild(this._makeSection("Server"));
+    container.appendChild(this._makeField("title", c2.title, (v2) => this._setTitle(v2)));
+    container.appendChild(this._section("Server"));
     const server = c2.server || defaultServer();
-    container.appendChild(
-      this._makeField("name", "Server name", "text", "Inference Server", false, server)
-    );
-    container.appendChild(this._makeField("ip", "Server IP (optional)", "text", "", false, server));
-    container.appendChild(
-      this._makeSelect(
-        "connection_type",
-        "Connection type",
-        [
-          { value: "shell_command", label: "Shell Command" },
-          { value: "ssh_addon", label: "SSH Addon" },
-          { value: "docker_api", label: "Docker API" }
-        ],
-        server
-      )
-    );
+    container.appendChild(this._makeField("Server name", server.name ?? "", (v2) => this._setServer("name", v2)));
+    container.appendChild(this._makeField("Server IP (optional)", server.ip ?? "", (v2) => this._setServer("ip", v2)));
+    container.appendChild(this._makeSelect(
+      "Connection type",
+      ["shell_command", "ssh_addon", "docker_api"],
+      ["Shell Command", "SSH Addon", "Docker API"],
+      server.connection_type ?? "shell_command",
+      (val) => this._setServer("connection_type", val)
+    ));
     const metrics = server.metrics || {};
-    container.appendChild(this._makeSection("Server Metrics (shared across services)", true));
-    const metricsDiv = document.createElement("div");
-    metricsDiv.className = "entity-grid";
-    metricsDiv.appendChild(this._makeField("gpu_entity", "GPU entity", "text", "", false, metrics));
-    metricsDiv.appendChild(
-      this._makeField("memory_entity", "Memory entity", "text", "", false, metrics)
-    );
-    metricsDiv.appendChild(
-      this._makeField("temperature_entity", "Temperature entity", "text", "", false, metrics)
-    );
-    container.appendChild(metricsDiv);
-    container.appendChild(this._makeSection("Services"));
+    container.appendChild(this._section("Server Metrics (shared across services)", true));
+    const mDiv = document.createElement("div");
+    mDiv.className = "entity-grid";
+    [["gpu_entity", "GPU entity"], ["memory_entity", "Memory entity"], ["temperature_entity", "Temperature entity"]].forEach(([key, lbl]) => {
+      mDiv.appendChild(this._makeField(
+        lbl,
+        String(metrics[key] ?? ""),
+        (v2) => this._setServerMetric(key, v2)
+      ));
+    });
+    container.appendChild(mDiv);
+    container.appendChild(this._section("Services"));
     const services = c2.services || [];
-    services.forEach((service, idx) => {
-      container.appendChild(this._renderServiceEditor(service, idx, services.length));
+    services.forEach((svc, idx) => {
+      container.appendChild(this._renderServiceEditor(svc, idx, services.length));
     });
-    container.appendChild(this._createAddServiceBtn());
+    container.appendChild(this._addServiceBtn());
     const opts = c2.options || defaultOptions();
-    container.appendChild(this._makeSection("Display Options"));
-    container.appendChild(
-      this._makeField("refresh_interval", "Refresh interval (seconds)", "number", "30", true, opts)
-    );
-    container.appendChild(this._makeSection("Server Metrics"));
-    const serverMetricsDiv = document.createElement("div");
-    serverMetricsDiv.className = "grid";
-    ["show_server_metrics", "show_gpu", "show_ram", "show_temp"].forEach((key) => {
-      let label = key.replace("show_", "").replace("_", " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
-      if (key === "show_server_metrics") label = "GPU / RAM / Temp";
-      serverMetricsDiv.appendChild(this._makeToggle(key, label, opts));
+    container.appendChild(this._section("Display Options"));
+    container.appendChild(this._makeField(
+      "Refresh interval (s)",
+      String(opts.refresh_interval ?? 30),
+      (v2) => this._setOption("refresh_interval", Number(v2) > 0 ? Number(v2) : 30)
+    ));
+    container.appendChild(this._section("Server Metrics"));
+    const smDiv = document.createElement("div");
+    smDiv.className = "grid";
+    [["show_server_metrics", "GPU / RAM / Temp"], ["show_gpu", "GPU"], ["show_ram", "RAM"], ["show_temp", "Temperature"]].forEach(([key, label]) => {
+      smDiv.appendChild(this._makeToggle(key, label, opts[key], (v2) => this._setOption(key, v2)));
     });
-    container.appendChild(serverMetricsDiv);
-    container.appendChild(this._makeSection("Service Display"));
-    const serviceGrid = document.createElement("div");
-    serviceGrid.className = "grid";
-    ["show_model", "show_uptime", "show_actions"].forEach((key) => {
-      let label = key.replace("show_", "").replace("_", " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
-      serviceGrid.appendChild(this._makeToggle(key, label, opts));
+    container.appendChild(smDiv);
+    container.appendChild(this._section("Service Display"));
+    const sdDiv = document.createElement("div");
+    sdDiv.className = "grid";
+    [["show_model", "Model"], ["show_uptime", "Uptime"], ["show_actions", "Actions"]].forEach(([key, label]) => {
+      sdDiv.appendChild(this._makeToggle(key, label, opts[key], (v2) => this._setOption(key, v2)));
     });
-    container.appendChild(serviceGrid);
-    container.appendChild(this._makeSection("Performance Metrics"));
-    const perfDiv = document.createElement("div");
-    perfDiv.className = "grid";
+    container.appendChild(sdDiv);
+    container.appendChild(this._section("Performance Metrics"));
+    const pfDiv = document.createElement("div");
+    pfDiv.className = "grid";
     [
-      "show_performance",
-      "show_running",
-      "show_waiting",
-      "show_ttft",
-      "show_itl",
-      "show_tok_iter"
-    ].forEach((key) => {
-      let label = key.replace("show_", "").replace("_", " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
-      if (key === "show_tok_iter") label = "Gen tok/s";
-      perfDiv.appendChild(this._makeToggle(key, label, opts));
+      ["show_performance", "Performance"],
+      ["show_running", "Running"],
+      ["show_waiting", "Waiting"],
+      ["show_ttft", "TTFT"],
+      ["show_itl", "ITL"],
+      ["show_tok_iter", "Gen tok/s"]
+    ].forEach(([key, label]) => {
+      pfDiv.appendChild(this._makeToggle(key, label, opts[key], (v2) => this._setOption(key, v2)));
     });
-    container.appendChild(perfDiv);
+    container.appendChild(pfDiv);
     container.appendChild(this._helpBox());
   }
-  // ── Service editor ──────────────────────────
+  /* ── Service editor ──────────────────────────── */
   _renderServiceEditor(service, index, total) {
     const expanded = this._expandedServices.has(index);
     const activeTab = this._serviceTabs.get(index) ?? "basic";
@@ -2032,19 +1739,18 @@ let LlmServerCardEditor = class extends HTMLElement {
     nameSpan.textContent = service.name || `Service ${index + 1}`;
     nameSpan.addEventListener("dblclick", (e2) => {
       e2.stopPropagation();
-      this._makeNameEditable(nameSpan, service, index);
+      this._editNameInline(nameSpan, service, index);
     });
     left.appendChild(nameSpan);
     header.appendChild(left);
     const removeBtn = document.createElement("button");
     removeBtn.className = "btn-remove";
     removeBtn.textContent = "✕";
-    removeBtn.title = total > 1 ? "Remove service" : "Cannot remove last service";
     removeBtn.disabled = total === 1;
     removeBtn.style.opacity = total === 1 ? "0.3" : "1";
     removeBtn.addEventListener("click", (e2) => {
       e2.stopPropagation();
-      const services = this._config.services || [];
+      const services = [...this._config.services];
       services.splice(index, 1);
       this._config.services = services;
       this._expandedServices.delete(index);
@@ -2058,34 +1764,35 @@ let LlmServerCardEditor = class extends HTMLElement {
     if (expanded) {
       const body = document.createElement("div");
       body.className = "service-body";
-      body.appendChild(this._renderTabs(index, activeTab));
-      const tabContent = document.createElement("div");
+      body.appendChild(this._tabs(index, activeTab));
+      let tabContent;
       switch (activeTab) {
         case "basic":
-          tabContent.appendChild(this._makeTabBasic(service));
+          tabContent = this._tabBasic(service, index);
           break;
         case "entities":
-          tabContent.appendChild(this._makeTabEntities(service));
+          tabContent = this._tabEntities(service, index);
           break;
         case "actions":
-          tabContent.appendChild(this._makeTabActions(service));
+          tabContent = this._tabActions(service, index);
           break;
+        default:
+          tabContent = this._tabBasic(service, index);
       }
       body.appendChild(tabContent);
       wrapper.appendChild(body);
     }
     return wrapper;
   }
-  _makeNameEditable(span, service, index) {
+  _editNameInline(span, service, idx) {
+    if (!span.parentElement) return;
     const parent = span.parentElement;
-    if (!parent) return;
     parent.removeChild(span);
     const input = document.createElement("input");
     input.value = service.name || "";
     input.style.width = "100%";
     const finish = () => {
-      service.name = input.value.trim() || `Service ${index + 1}`;
-      this._fireConfigChanged();
+      this._setService(idx, "name", input.value.trim() || `Service ${idx + 1}`);
       this._render();
     };
     input.addEventListener("blur", finish);
@@ -2101,36 +1808,28 @@ let LlmServerCardEditor = class extends HTMLElement {
     input.select();
   }
   _toggleServiceExpand(index) {
-    if (this._expandedServices.has(index)) {
-      this._expandedServices.delete(index);
-    } else {
-      this._expandedServices.add(index);
-    }
+    if (this._expandedServices.has(index)) this._expandedServices.delete(index);
+    else this._expandedServices.add(index);
   }
-  _remapServiceState(removedIndex) {
-    const newExpanded = /* @__PURE__ */ new Set();
+  _remapServiceState(removed) {
+    const ne = /* @__PURE__ */ new Set();
     for (const i3 of this._expandedServices) {
-      if (i3 < removedIndex) newExpanded.add(i3);
-      else if (i3 > removedIndex) newExpanded.add(i3 - 1);
+      if (i3 < removed) ne.add(i3);
+      else if (i3 > removed) ne.add(i3 - 1);
     }
-    this._expandedServices = newExpanded;
-    const newTabs = /* @__PURE__ */ new Map();
+    this._expandedServices = ne;
+    const nt = /* @__PURE__ */ new Map();
     for (const [i3, tab] of this._serviceTabs) {
-      if (i3 < removedIndex) newTabs.set(i3, tab);
-      else if (i3 > removedIndex) newTabs.set(i3 - 1, tab);
+      if (i3 < removed) nt.set(i3, tab);
+      else if (i3 > removed) nt.set(i3 - 1, tab);
     }
-    this._serviceTabs = newTabs;
+    this._serviceTabs = nt;
   }
-  // ── Tabs ───────────────────────────────────
-  _renderTabs(index, active) {
+  /* ── Tabs ──────────────────────────────────── */
+  _tabs(index, active) {
     const tabContainer = document.createElement("div");
     tabContainer.className = "tabs";
-    const tabDefs = [
-      ["basic", "Basic"],
-      ["entities", "Entities"],
-      ["actions", "Actions"]
-    ];
-    tabDefs.forEach(([key, label]) => {
+    [["basic", "Basic"], ["entities", "Entities"], ["actions", "Actions"]].forEach(([key, label]) => {
       const tab = document.createElement("div");
       tab.className = "tab" + (active === key ? " active" : "");
       tab.textContent = label;
@@ -2142,45 +1841,44 @@ let LlmServerCardEditor = class extends HTMLElement {
     });
     return tabContainer;
   }
-  // ── Tab: Basic ──────────────────────────────
-  _makeTabBasic(service) {
+  /* ── Tab: Basic ───────────────────────────── */
+  _tabBasic(service, idx) {
     const container = document.createElement("div");
-    container.appendChild(
-      this._makeField("container", "Container name", "text", "my-container", false, service)
-    );
-    container.appendChild(
-      this._makeField(
-        "status_entity",
-        "Status entity (required)",
-        "text",
-        "sensor.service_status",
-        false,
-        service
-      )
-    );
-    const styleSection = document.createElement("div");
-    styleSection.className = "label";
-    styleSection.style.cssText = "margin-top:12px;margin-bottom:6px;";
-    styleSection.textContent = "Appearance";
-    container.appendChild(styleSection);
+    const fields = [
+      ["container", "Container name"],
+      ["status_entity", "Status entity (required)"]
+    ];
+    fields.forEach(([key, label]) => {
+      container.appendChild(this._makeField(
+        label,
+        service[key] ?? "",
+        (v2) => this._setService(idx, key, v2)
+      ));
+    });
+    const styleLabel = document.createElement("div");
+    styleLabel.className = "label";
+    styleLabel.style.cssText = "margin-top:12px;margin-bottom:6px;";
+    styleLabel.textContent = "Appearance";
+    container.appendChild(styleLabel);
     const styleGrid = document.createElement("div");
     styleGrid.className = "entity-grid";
-    styleGrid.appendChild(
-      this._makeField("icon", "Icon (MDI)", "text", "mdi:server", false, service)
-    );
-    styleGrid.appendChild(
-      this._makeField("color", "Color (CSS)", "text", "#529cf6", false, service)
-    );
+    [["icon", "Icon (MDI)"], ["color", "Color (CSS)"]].forEach(([key, label]) => {
+      styleGrid.appendChild(this._makeField(
+        label,
+        service[key] ?? (key === "icon" ? "mdi:server" : "#529cf6"),
+        (v2) => this._setService(idx, key, v2)
+      ));
+    });
     container.appendChild(styleGrid);
     return container;
   }
-  // ── Tab: Entities ───────────────────────────
-  _makeTabEntities(service) {
+  /* ── Tab: Entities ────────────────────────── */
+  _tabEntities(service, idx) {
     const container = document.createElement("div");
     const hint = document.createElement("div");
     hint.className = "label";
     hint.style.marginBottom = "8px";
-    hint.textContent = "_entity IDs (leave blank if not needed)";
+    hint.textContent = "Entity IDs (leave blank if not needed)";
     container.appendChild(hint);
     const perfLabel = document.createElement("div");
     perfLabel.className = "label";
@@ -2189,9 +1887,11 @@ let LlmServerCardEditor = class extends HTMLElement {
     container.appendChild(perfLabel);
     const perfGrid = document.createElement("div");
     perfGrid.className = "entity-grid";
-    perfGrid.appendChild(
-      this._makeField("metrics_entity", "vLLM metrics entity", "text", "", false, service)
-    );
+    perfGrid.appendChild(this._makeField(
+      "vLLM metrics entity",
+      service.metrics_entity ?? "",
+      (v2) => this._setService(idx, "metrics_entity", v2)
+    ));
     container.appendChild(perfGrid);
     const infoLabel = document.createElement("div");
     infoLabel.className = "label";
@@ -2200,46 +1900,43 @@ let LlmServerCardEditor = class extends HTMLElement {
     container.appendChild(infoLabel);
     const infoGrid = document.createElement("div");
     infoGrid.className = "entity-grid";
-    [
-      ["model_entity", "Model entity"],
-      ["uptime_entity", "Uptime entity"]
-    ].forEach(([key, lbl]) => {
-      infoGrid.appendChild(this._makeField(key, lbl, "text", "", false, service));
+    [["model_entity", "Model entity"], ["uptime_entity", "Uptime entity"]].forEach(([key, lbl]) => {
+      infoGrid.appendChild(this._makeField(
+        lbl,
+        service[key] ?? "",
+        (v2) => this._setService(idx, key, v2)
+      ));
     });
     container.appendChild(infoGrid);
     return container;
   }
-  // ── Tab: Actions ────────────────────────────
-  _makeTabActions(service) {
+  /* ── Tab: Actions ─────────────────────────── */
+  _tabActions(service, idx) {
     const container = document.createElement("div");
     const hint = document.createElement("div");
     hint.className = "label";
     hint.style.marginBottom = "8px";
-    hint.textContent = "Service calls (HA service id) — leave blank to hide the button.";
+    hint.textContent = "Service calls (HA service id) — leave blank to hide.";
     container.appendChild(hint);
     const grid = document.createElement("div");
     grid.className = "entity-grid";
-    const actionKeys = [
-      ["start_service", "Start"],
-      ["stop_service", "Stop"],
-      ["restart_service", "Restart"],
-      ["logs_service", "Logs"]
-    ];
-    actionKeys.forEach(([key, lbl]) => {
-      grid.appendChild(
-        this._makeField(key, lbl, "text", "shell_command.service_start", false, service)
-      );
+    [["start_service", "Start"], ["stop_service", "Stop"], ["restart_service", "Restart"], ["logs_service", "Logs"]].forEach(([key, label]) => {
+      grid.appendChild(this._makeField(
+        label,
+        service[key] ?? "",
+        (v2) => this._setService(idx, key, v2)
+      ));
     });
     container.appendChild(grid);
     return container;
   }
-  // ── Add service button ──────────────────────
-  _createAddServiceBtn() {
+  /* ── Add service ───────────────────────────── */
+  _addServiceBtn() {
     const btn = document.createElement("button");
     btn.className = "btn-add";
     btn.textContent = "+ Add Service";
     btn.addEventListener("click", () => {
-      const services = this._config.services || [];
+      const services = [...this._config.services];
       const newIdx = services.length;
       services.push(defaultService(newIdx + 1));
       this._config.services = services;
@@ -2250,103 +1947,77 @@ let LlmServerCardEditor = class extends HTMLElement {
     });
     return btn;
   }
-  // ── Field builders ──────────────────────────
-  _makeField(key, label, type, placeholder, isInt, obj) {
-    const fieldDiv = document.createElement("div");
-    fieldDiv.className = "field";
-    const useField = customElements.get("ha-textfield") !== void 0;
-    let valueEl = null;
-    const update = () => {
-      if (!valueEl) return;
-      const raw = valueEl.value ?? "";
-      const val = type === "number" ? Number(raw) > 0 ? Number(raw) : "" : raw;
-      obj[key] = val === "" || val === null ? void 0 : val;
-      this._fireConfigChanged();
-    };
-    if (useField) {
+  /* ── Field builders ────────────────────────── */
+  _makeField(label, value, onChange, type = "text") {
+    const field = document.createElement("div");
+    field.className = "field";
+    const haTf = customElements.get("ha-textfield");
+    if (haTf) {
       const tf = document.createElement("ha-textfield");
-      valueEl = tf;
       tf.setAttribute("label", label);
-      tf.setAttribute("name", key);
+      tf.setAttribute("name", label.toLowerCase().replace(/\s+/g, "-"));
       tf.setAttribute("fullwidth", "");
+      tf.value = value;
       if (type === "number") {
-        tf.setAttribute("type", "number");
-        tf.setAttribute("min", isInt ? "1" : "0");
-      } else {
-        tf.setAttribute("type", "text");
+        tf.type = "number";
+        tf.setAttribute("min", "1");
       }
-      tf.setAttribute("placeholder", placeholder || "");
-      tf.value = obj[key] ?? "";
-      tf.addEventListener("valuechanged", update);
-      tf.addEventListener("change", update);
-      fieldDiv.appendChild(tf);
-      this._track(tf, obj, key, type);
-      return fieldDiv;
+      tf.addEventListener("valuechanged", () => onChange(String(tf.value ?? "")));
+      tf.addEventListener("change", () => onChange(String(tf.value ?? "")));
+      field.appendChild(tf);
+      return field;
     }
     const labelEl = document.createElement("label");
     labelEl.className = "label";
     labelEl.textContent = label;
-    const fallbackInput = document.createElement("input");
-    valueEl = fallbackInput;
-    fallbackInput.type = type;
-    fallbackInput.placeholder = placeholder;
-    fallbackInput.value = obj[key] ?? "";
-    if (type === "number") {
-      fallbackInput.min = isInt ? "1" : "0";
-    }
-    fallbackInput.addEventListener("change", update);
-    fieldDiv.appendChild(labelEl);
-    fieldDiv.appendChild(fallbackInput);
-    this._track(fallbackInput, obj, key, type);
-    return fieldDiv;
+    const input = document.createElement("input");
+    input.type = type;
+    input.placeholder = label;
+    input.value = value;
+    input.addEventListener("change", () => onChange(input.value));
+    field.appendChild(labelEl);
+    field.appendChild(input);
+    return field;
   }
-  _makeSelect(key, label, options, obj) {
-    const fieldDiv = document.createElement("div");
-    fieldDiv.className = "field";
+  _makeSelect(label, values, labels, current, onChange) {
+    const field = document.createElement("div");
+    field.className = "field";
     const labelEl = document.createElement("label");
     labelEl.className = "label";
     labelEl.textContent = label;
     const haSelect = document.createElement("ha-select");
     haSelect.label = label;
-    const currentVal = obj[key] ?? options[0]?.value ?? "";
-    const selectedIdx = options.findIndex((o2) => o2.value === currentVal);
-    options.forEach((opt) => {
+    const currentIdx = values.findIndex((o2) => o2 === current);
+    values.forEach((val, i3) => {
       const item = document.createElement("mwc-list-item");
-      item.textContent = opt.label;
+      item.textContent = labels[i3];
       haSelect.appendChild(item);
     });
-    haSelect.selected = selectedIdx;
+    haSelect.selected = Math.max(0, currentIdx);
     haSelect.addEventListener("change", () => {
       const idx = haSelect.selected ?? 0;
-      const val = options[idx]?.value ?? options[0]?.value;
-      obj[key] = val;
-      this._fireConfigChanged();
+      onChange(values[idx]);
     });
-    fieldDiv.appendChild(labelEl);
-    fieldDiv.appendChild(haSelect);
-    this._track(haSelect, obj, key, "select");
-    return fieldDiv;
+    field.appendChild(labelEl);
+    field.appendChild(haSelect);
+    return field;
   }
-  _makeToggle(key, label, obj) {
+  _makeToggle(key, label, checked, onChange) {
     const div = document.createElement("div");
     const lbl = document.createElement("label");
     lbl.className = "tog-label";
     const sw = document.createElement("ha-switch");
-    sw.checked = !!obj[key];
-    sw.addEventListener("change", () => {
-      obj[key] = sw.checked === true ? true : false;
-      this._fireConfigChanged();
-    });
+    sw.checked = !!checked;
+    sw.addEventListener("change", () => onChange(sw.checked === true));
     const span = document.createElement("span");
     span.textContent = label;
     lbl.appendChild(sw);
     lbl.appendChild(span);
     div.appendChild(lbl);
-    this._track(sw, obj, key, "switch");
     return div;
   }
-  // ── Section helpers ─────────────────────────
-  _makeSection(title, sub = false) {
+  /* ── Section helpers ───────────────────────── */
+  _section(title, sub = false) {
     const div = document.createElement("div");
     div.className = "section";
     if (sub) div.style.fontSize = "0.7rem";
@@ -2362,23 +2033,87 @@ let LlmServerCardEditor = class extends HTMLElement {
       </p>
       <p style="margin: 0 0 4px 0;"><strong>Server:</strong> Define your AI server name and connection type.</p>
       <p style="margin: 0 0 4px 0;"><strong>Server Metrics:</strong> Shared metrics (GPU, RAM, temperature) displayed once for all services.</p>
-      <p style="margin: 0 0 4px 0;"><strong>Services:</strong> Add each AI service (vLLM, Ollama, etc.) with its container name and associated HA entities.</p>
+      <p style="margin: 0 0 4px 0;"><strong>Services:</strong> Add each AI service with its container name and associated HA entities.</p>
       <p style="margin: 0 0 4px 0;"><strong>Display Options:</strong> Customize which metrics and info to show.</p>
       <p style="margin: 0; color: var(--secondary-text-color);">Entity IDs can be left blank — the card will show a placeholder when no entity is set.</p>
     `;
     return div;
   }
   _fireConfigChanged() {
-    try {
-      this.dispatchEvent(
-        new CustomEvent("config-changed", {
-          bubbles: true,
-          composed: true,
-          detail: { config: this._config }
-        })
-      );
-    } catch {
-    }
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        bubbles: true,
+        composed: true,
+        detail: { config: this._config }
+      })
+    );
+  }
+  /* ── CSS ───────────────────────────────────── */
+  styles() {
+    return `
+      :host { display: block; font-family: var(--paper-font-body_-_font-family, -apple-system, BlinkMacSystemFont, sans-serif); }
+      .form { padding: 8px 0; }
+      .section {
+        font-size: 0.75rem; font-weight: 600; color: var(--primary-color, #529cf6);
+        text-transform: uppercase; letter-spacing: 0.04em; margin: 16px 0 8px 4px;
+      }
+      .section:first-child { margin-top: 0; }
+      .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+      .label {
+        font-size: 0.7rem; color: var(--secondary-text-color, #888); font-weight: 500;
+        text-transform: uppercase; letter-spacing: 0.04em; margin-left: 4px;
+      }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; margin-bottom: 8px; }
+      .tog-label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+      ha-switch.tog-switch { --switch-unchecked-button-color: var(--primary-color, #529cf6); }
+      .sub-section {
+        margin: 8px 0; padding: 12px;
+        border: 1px solid color-mix(in srgb, var(--primary-text-color, #000) 10%, transparent);
+        border-radius: 8px;
+        background: color-mix(in srgb, var(--card-background-color, #fff) 95%, var(--primary-text-color, #000) 5%);
+      }
+      .service-header {
+        display: flex; align-items: center; justify-content: space-between; cursor: pointer;
+        padding: 8px 6px;
+        background: color-mix(in srgb, var(--card-background-color, #fff) 90%, var(--primary-text-color, #000) 10%);
+        border-radius: 8px; border: 1px solid color-mix(in srgb, var(--primary-text-color, #000) 10%, transparent);
+        margin-bottom: 4px; transition: background 0.15s;
+      }
+      .service-header:hover { background: color-mix(in srgb, var(--primary-color, #529cf6) 8%, var(--card-background-color, #fff) 92%); }
+      .service-header-left { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+      .service-chevron { color: var(--primary-color, #529cf6); transition: transform 0.2s; font-size: 1.1rem; }
+      .service-chevron.open { transform: rotate(180deg); }
+      .service-title-text { flex: 1; font-size: 0.95rem; font-weight: 600; color: var(--primary-text-color, #000); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .service-body { padding: 8px 8px 4px; }
+      .tabs { display: flex; gap: 0; margin-bottom: 10px; border-bottom: 2px solid color-mix(in srgb, var(--primary-text-color, #000) 10%, transparent); }
+      .tab {
+        padding: 6px 14px; font-size: 0.8rem; font-weight: 500; color: var(--secondary-text-color, #888);
+        cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px;
+        transition: color 0.15s, border-color 0.15s; text-transform: uppercase; letter-spacing: 0.03em;
+      }
+      .tab:hover { color: var(--primary-color, #529cf6); }
+      .tab.active { color: var(--primary-color, #529cf6); border-bottom-color: var(--primary-color, #529cf6); }
+      .btn-remove {
+        background: color-mix(in srgb, #f44336 15%, transparent); border: none; color: #f44336;
+        border-radius: 6px; padding: 6px 12px; font-size: 0.8rem; cursor: pointer; font-weight: 500;
+      }
+      .btn-remove:hover { background: color-mix(in srgb, #f44336 25%, transparent); }
+      .btn-add {
+        display: flex; align-items: center; gap: 6px;
+        background: color-mix(in srgb, var(--primary-color, #529cf6) 12%, transparent);
+        border: 1px solid var(--primary-color, #529cf6); color: var(--primary-color, #529cf6);
+        border-radius: 8px; padding: 8px 16px; font-size: 0.85rem; font-weight: 500; cursor: pointer;
+        margin-top: 8px; width: 100%; justify-content: center;
+      }
+      .btn-add:hover { background: color-mix(in srgb, var(--primary-color, #529cf6) 20%, transparent); }
+      .help-box {
+        margin-top: 16px; padding: 12px;
+        background: color-mix(in srgb, var(--primary-color, #529cf6) 6%, transparent);
+        border-radius: 8px; font-size: 0.8rem; color: var(--secondary-text-color, #757575); line-height: 1.5;
+      }
+      .help-box strong { color: var(--primary-text-color, #000); }
+      .entity-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    `;
   }
 };
 LlmServerCardEditor = __decorateClass$1([
