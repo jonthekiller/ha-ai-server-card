@@ -1750,12 +1750,31 @@ let LlmServerCardEditor = class extends HTMLElement {
     this._container = container;
   }
   setConfig(config) {
-    this._config = {
-      ...config,
-      server: { ...config.server },
-      options: { ...config.options },
-      services: config.services?.map((s2) => ({ ...s2 })) ?? []
-    };
+    this._config = JSON.parse(JSON.stringify({
+      title: config.title,
+      server: {
+        ...config.server,
+        metrics: { ...config.server?.metrics }
+      },
+      services: config.services?.map((s2) => ({ ...s2 })) ?? [],
+      options: {
+        show_server_metrics: config.options?.show_server_metrics ?? true,
+        show_gpu: config.options?.show_gpu ?? true,
+        show_ram: config.options?.show_ram ?? true,
+        show_temp: config.options?.show_temp ?? true,
+        show_uptime: config.options?.show_uptime ?? true,
+        show_model: config.options?.show_model ?? true,
+        show_actions: config.options?.show_actions ?? true,
+        show_performance: config.options?.show_performance ?? true,
+        show_running: config.options?.show_running ?? true,
+        show_waiting: config.options?.show_waiting ?? true,
+        show_tok_iter: config.options?.show_tok_iter ?? true,
+        show_ttft: config.options?.show_ttft ?? true,
+        show_itl: config.options?.show_itl ?? true,
+        refresh_interval: config.options?.refresh_interval ?? 30,
+        compact: config.options?.compact ?? false
+      }
+    }));
     if (!this._config.server) this._config.server = defaultServer();
     if (!this._config.services || !Array.isArray(this._config.services) || this._config.services.length === 0) {
       this._config.services = [defaultService(1)];
@@ -1844,7 +1863,8 @@ let LlmServerCardEditor = class extends HTMLElement {
       if (dataKey) {
         let target = this._config;
         if (dataObj === "server") target = this._config.server || {};
-        else if (dataObj === "options") target = this._config.options || {};
+        else if (dataObj === "options")
+          target = this._config.options || {};
         const val = target[dataKey];
         const items = haSelect.querySelectorAll("mwc-list-item");
         let matchIdx = 0;
@@ -1864,7 +1884,8 @@ let LlmServerCardEditor = class extends HTMLElement {
       if (dataKey) {
         let target = this._config;
         if (dataObj === "server") target = this._config.server || {};
-        else if (dataObj === "options") target = this._config.options || {};
+        else if (dataObj === "options")
+          target = this._config.options || {};
         else if (dataObj === "service") {
           const idx = Number(sw.dataset?.svcIdx);
           if (!Number.isNaN(idx) && this._config.services) {

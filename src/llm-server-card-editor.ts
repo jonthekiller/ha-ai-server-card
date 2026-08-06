@@ -87,15 +87,35 @@ export class LlmServerCardEditor extends HTMLElement {
   private _syncControls: SyncedControl[] = [];
 
   public setConfig(config: LlmServerCardConfig): void {
-    // Deep clone nested objects — HA passes frozen/readonly references
-    this._config = {
-      ...config,
-      server: { ...config.server },
-      options: { ...config.options },
-      services: config.services?.map((s) => ({ ...s })) ?? [],
-    } as any;
+    // Hard deep clone to destroy frozen property descriptors (Object.defineProperty writable:false)
+    // Spread { ...obj } copies descriptors, so read-only survives — JSON roundtrip strips them
+    this._config = JSON.parse(JSON.stringify({
+      title: config.title,
+      server: {
+        ...config.server,
+        metrics: { ...(config.server as any)?.metrics },
+      },
+      services: config.services?.map((s: any) => ({ ...s })) ?? [],
+      options: {
+        show_server_metrics: config.options?.show_server_metrics ?? true,
+        show_gpu: config.options?.show_gpu ?? true,
+        show_ram: config.options?.show_ram ?? true,
+        show_temp: config.options?.show_temp ?? true,
+        show_uptime: config.options?.show_uptime ?? true,
+        show_model: config.options?.show_model ?? true,
+        show_actions: config.options?.show_actions ?? true,
+        show_performance: config.options?.show_performance ?? true,
+        show_running: config.options?.show_running ?? true,
+        show_waiting: config.options?.show_waiting ?? true,
+        show_tok_iter: config.options?.show_tok_iter ?? true,
+        show_ttft: config.options?.show_ttft ?? true,
+        show_itl: config.options?.show_itl ?? true,
+        refresh_interval: config.options?.refresh_interval ?? 30,
+        compact: config.options?.compact ?? false,
+      },
+    })) as any;
     // Ensure required sections exist
-    if (!this._config.server!) this._config.server! = defaultServer();
+    if (!this._config.server) this._config.server = defaultServer();
     if (
       !this._config.services ||
       !Array.isArray(this._config.services) ||
@@ -400,7 +420,8 @@ export class LlmServerCardEditor extends HTMLElement {
       if (dataKey) {
         let target: Record<string, any> = this._config;
         if (dataObj === 'server') target = (this._config.server as Record<string, any>) || {};
-        else if (dataObj === 'options') target = (this._config.options as Record<string, any>) || {};
+        else if (dataObj === 'options')
+          target = (this._config.options as Record<string, any>) || {};
         const val = target[dataKey];
         const items = haSelect.querySelectorAll('mwc-list-item');
         let matchIdx = 0;
@@ -422,7 +443,8 @@ export class LlmServerCardEditor extends HTMLElement {
       if (dataKey) {
         let target: Record<string, any> = this._config;
         if (dataObj === 'server') target = (this._config.server as Record<string, any>) || {};
-        else if (dataObj === 'options') target = (this._config.options as Record<string, any>) || {};
+        else if (dataObj === 'options')
+          target = (this._config.options as Record<string, any>) || {};
         else if (dataObj === 'service') {
           const idx = Number(sw.dataset?.svcIdx);
           if (!Number.isNaN(idx) && this._config.services) {
