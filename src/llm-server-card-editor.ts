@@ -87,7 +87,13 @@ export class LlmServerCardEditor extends HTMLElement {
   private _syncControls: SyncedControl[] = [];
 
   public setConfig(config: LlmServerCardConfig): void {
-    this._config = { ...config };
+    // Deep clone nested objects — HA passes frozen/readonly references
+    this._config = {
+      ...config,
+      server: { ...config.server },
+      options: { ...config.options },
+      services: config.services?.map((s) => ({ ...s })) ?? [],
+    } as any;
     // Ensure required sections exist
     if (!this._config.server!) this._config.server! = defaultServer();
     if (
@@ -107,7 +113,13 @@ export class LlmServerCardEditor extends HTMLElement {
       });
     }
     if (!this._config.options) this._config.options = defaultOptions();
-    if (!(this._config.server! as any).metrics) (this._config.server! as any).metrics = {};
+    if (!(this._config.server! as any).metrics) {
+      (this._config.server! as any).metrics = {};
+    } else {
+      (this._config.server! as any).metrics = {
+        ...(this._config.server! as any).metrics,
+      };
+    }
     this._render();
   }
 
@@ -418,7 +430,9 @@ export class LlmServerCardEditor extends HTMLElement {
     container.innerHTML = '';
 
     // Title
-    container.appendChild(this._makeField('title', 'Card Title', 'text', 'AI Server', false, this._config));
+    container.appendChild(
+      this._makeField('title', 'Card Title', 'text', 'AI Server', false, this._config),
+    );
 
     // Server section
     container.appendChild(this._makeSection('Server'));

@@ -1750,7 +1750,12 @@ let LlmServerCardEditor = class extends HTMLElement {
     this._container = container;
   }
   setConfig(config) {
-    this._config = { ...config };
+    this._config = {
+      ...config,
+      server: { ...config.server },
+      options: { ...config.options },
+      services: config.services?.map((s2) => ({ ...s2 })) ?? []
+    };
     if (!this._config.server) this._config.server = defaultServer();
     if (!this._config.services || !Array.isArray(this._config.services) || this._config.services.length === 0) {
       this._config.services = [defaultService(1)];
@@ -1764,7 +1769,13 @@ let LlmServerCardEditor = class extends HTMLElement {
       });
     }
     if (!this._config.options) this._config.options = defaultOptions();
-    if (!this._config.server.metrics) this._config.server.metrics = {};
+    if (!this._config.server.metrics) {
+      this._config.server.metrics = {};
+    } else {
+      this._config.server.metrics = {
+        ...this._config.server.metrics
+      };
+    }
     this._render();
   }
   // ── Paul's Frontend API ─────────────────────
@@ -1855,7 +1866,9 @@ let LlmServerCardEditor = class extends HTMLElement {
     this._servicesStructKey = structKey;
     this._syncControls = [];
     container.innerHTML = "";
-    container.appendChild(this._makeField("title", "Card Title", "text", "AI Server", false, this._config));
+    container.appendChild(
+      this._makeField("title", "Card Title", "text", "AI Server", false, this._config)
+    );
     container.appendChild(this._makeSection("Server"));
     const server = c2.server || defaultServer();
     container.appendChild(
