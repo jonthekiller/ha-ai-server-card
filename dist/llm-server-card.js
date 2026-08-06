@@ -1751,6 +1751,7 @@ let LlmServerCardEditor = class extends HTMLElement {
   }
   setConfig(config) {
     this._config = JSON.parse(JSON.stringify({
+      type: config.type,
       title: config.title,
       server: {
         ...config.server,

@@ -90,6 +90,8 @@ export class LlmServerCardEditor extends HTMLElement {
     // Hard deep clone to destroy frozen property descriptors (Object.defineProperty writable:false)
     // Spread { ...obj } copies descriptors, so read-only survives — JSON roundtrip strips them
     this._config = JSON.parse(JSON.stringify({
+      type: config.type,
+      type: config.type,
       title: config.title,
       server: {
         ...config.server,
