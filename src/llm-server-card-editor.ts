@@ -353,34 +353,84 @@ export class LlmServerCardEditor extends HTMLElement {
 
   /** Sync form controls in place without full DOM rebuild. */
   private _syncFormControls(): void {
-    for (const ctrl of this._syncControls) {
-      if (!(ctrl.ctrl as HTMLElement).isConnected) {
-        continue;
+    // Clear tracked controls — they may reference stale frozen objects.
+    // We sync from this._config (which is our mutable clone) to the DOM.
+    this._rebuildTrackedControls();
+  }
+
+  /** Rebuild the tracked controls list by walking existing DOM. */
+  private _rebuildTrackedControls(): void {
+    if (!this._container) return;
+    this._syncControls = [];
+
+    // Collect all ha-textfields
+    const textfields = [...this._container.querySelectorAll('ha-textfield')] as HTMLElement[];
+    for (const tf of textfields) {
+      let name = tf.getAttribute('name');
+      const type = tf.getAttribute('type') ?? 'text';
+      let target: Record<string, any> = this._config;
+      if (name && name.includes('server.')) {
+        const k = name.replace('server.', '');
+        target = (this._config.server as Record<string, any>) || {};
+        name = k;
+      } else if (name && name.includes('options.')) {
+        const k = name.replace('options.', '');
+        target = (this._config.options as Record<string, any>) || {};
+        name = k;
+      } else if (name && this._config.services) {
+        // Service fields — find by service index from parent
+        const svcIdx = tf.dataset?.svcIdx;
+        if (svcIdx != null) {
+          target = this._config.services![Number(svcIdx)] || {};
+        }
       }
 
-      const val = ctrl.obj[ctrl.key];
-      if (ctrl.ctrl.localName === 'ha-textfield') {
-        (ctrl.ctrl as any).value = val != null ? String(val) : '';
-      } else if (ctrl.ctrl.localName === 'ha-select') {
-        // ha-select: update selected index by matching value to option list
-        const haSelect = ctrl.ctrl as any;
-        const haOptionEls = haSelect.querySelectorAll('mwc-list-item');
+      if (name && target) {
+        const val = target[name];
+        (tf as any).value = val != null ? String(val) : '';
+        this._track(tf, target, name, type === 'number' ? 'number' : 'text');
+      }
+    }
+
+    // Collect all ha-selects
+    const selects = [...this._container.querySelectorAll('ha-select')] as HTMLElement[];
+    for (const haSelect of selects) {
+      const dataKey = haSelect.dataset?.syncKey;
+      const dataObj = haSelect.dataset?.syncObj;
+      if (dataKey) {
+        let target: Record<string, any> = this._config;
+        if (dataObj === 'server') target = (this._config.server as Record<string, any>) || {};
+        else if (dataObj === 'options') target = (this._config.options as Record<string, any>) || {};
+        const val = target[dataKey];
+        const items = haSelect.querySelectorAll('mwc-list-item');
         let matchIdx = 0;
-        haOptionEls.forEach((opt: any, i: number) => {
-          if (opt.textContent?.trim() === String(val)) matchIdx = i;
+        items.forEach((opt: any, i: number) => {
+          const mwcText = (opt as HTMLElement).textContent?.trim() ?? '';
+          const valText = String(val);
+          if (mwcText === valText) matchIdx = i;
         });
-        haSelect.selected = matchIdx;
-      } else if (ctrl.ctrl.localName === 'ha-switch') {
-        (ctrl.ctrl as any).checked = !!val;
-      } else {
-        const input = ctrl.ctrl as HTMLInputElement;
-        if (input.type === 'checkbox') {
-          input.checked = !!val;
-        } else if (ctrl.type === 'number') {
-          input.value = val != null ? String(val) : '';
-        } else {
-          input.value = val ?? '';
+        (haSelect as any).selected = matchIdx;
+        this._track(haSelect, target, dataKey, 'select');
+      }
+    }
+
+    // Collect all ha-switches
+    const switches = [...this._container.querySelectorAll('ha-switch')] as HTMLElement[];
+    for (const sw of switches) {
+      const dataKey = sw.dataset?.syncKey;
+      const dataObj = sw.dataset?.syncObj;
+      if (dataKey) {
+        let target: Record<string, any> = this._config;
+        if (dataObj === 'server') target = (this._config.server as Record<string, any>) || {};
+        else if (dataObj === 'options') target = (this._config.options as Record<string, any>) || {};
+        else if (dataObj === 'service') {
+          const idx = Number(sw.dataset?.svcIdx);
+          if (!Number.isNaN(idx) && this._config.services) {
+            target = this._config.services![idx] || {};
+          }
         }
+        (sw as any).checked = (target as any)[dataKey];
+        this._track(sw, target, dataKey, 'switch');
       }
     }
 
@@ -394,9 +444,6 @@ export class LlmServerCardEditor extends HTMLElement {
         span.textContent = service.name || `Service ${idx + 1}`;
       }
     });
-
-    // Prune dead references
-    this._syncControls = this._syncControls.filter((c) => (c.ctrl as HTMLElement).isConnected);
   }
 
   /** Register a form control for in-place sync. */

@@ -1806,32 +1806,73 @@ let LlmServerCardEditor = class extends HTMLElement {
   }
   /** Sync form controls in place without full DOM rebuild. */
   _syncFormControls() {
-    for (const ctrl of this._syncControls) {
-      if (!ctrl.ctrl.isConnected) {
-        continue;
+    this._rebuildTrackedControls();
+  }
+  /** Rebuild the tracked controls list by walking existing DOM. */
+  _rebuildTrackedControls() {
+    if (!this._container) return;
+    this._syncControls = [];
+    const textfields = [...this._container.querySelectorAll("ha-textfield")];
+    for (const tf of textfields) {
+      let name = tf.getAttribute("name");
+      const type = tf.getAttribute("type") ?? "text";
+      let target = this._config;
+      if (name && name.includes("server.")) {
+        const k2 = name.replace("server.", "");
+        target = this._config.server || {};
+        name = k2;
+      } else if (name && name.includes("options.")) {
+        const k2 = name.replace("options.", "");
+        target = this._config.options || {};
+        name = k2;
+      } else if (name && this._config.services) {
+        const svcIdx = tf.dataset?.svcIdx;
+        if (svcIdx != null) {
+          target = this._config.services[Number(svcIdx)] || {};
+        }
       }
-      const val = ctrl.obj[ctrl.key];
-      if (ctrl.ctrl.localName === "ha-textfield") {
-        ctrl.ctrl.value = val != null ? String(val) : "";
-      } else if (ctrl.ctrl.localName === "ha-select") {
-        const haSelect = ctrl.ctrl;
-        const haOptionEls = haSelect.querySelectorAll("mwc-list-item");
+      if (name && target) {
+        const val = target[name];
+        tf.value = val != null ? String(val) : "";
+        this._track(tf, target, name, type === "number" ? "number" : "text");
+      }
+    }
+    const selects = [...this._container.querySelectorAll("ha-select")];
+    for (const haSelect of selects) {
+      const dataKey = haSelect.dataset?.syncKey;
+      const dataObj = haSelect.dataset?.syncObj;
+      if (dataKey) {
+        let target = this._config;
+        if (dataObj === "server") target = this._config.server || {};
+        else if (dataObj === "options") target = this._config.options || {};
+        const val = target[dataKey];
+        const items = haSelect.querySelectorAll("mwc-list-item");
         let matchIdx = 0;
-        haOptionEls.forEach((opt, i3) => {
-          if (opt.textContent?.trim() === String(val)) matchIdx = i3;
+        items.forEach((opt, i3) => {
+          const mwcText = opt.textContent?.trim() ?? "";
+          const valText = String(val);
+          if (mwcText === valText) matchIdx = i3;
         });
         haSelect.selected = matchIdx;
-      } else if (ctrl.ctrl.localName === "ha-switch") {
-        ctrl.ctrl.checked = !!val;
-      } else {
-        const input = ctrl.ctrl;
-        if (input.type === "checkbox") {
-          input.checked = !!val;
-        } else if (ctrl.type === "number") {
-          input.value = val != null ? String(val) : "";
-        } else {
-          input.value = val ?? "";
+        this._track(haSelect, target, dataKey, "select");
+      }
+    }
+    const switches = [...this._container.querySelectorAll("ha-switch")];
+    for (const sw of switches) {
+      const dataKey = sw.dataset?.syncKey;
+      const dataObj = sw.dataset?.syncObj;
+      if (dataKey) {
+        let target = this._config;
+        if (dataObj === "server") target = this._config.server || {};
+        else if (dataObj === "options") target = this._config.options || {};
+        else if (dataObj === "service") {
+          const idx = Number(sw.dataset?.svcIdx);
+          if (!Number.isNaN(idx) && this._config.services) {
+            target = this._config.services[idx] || {};
+          }
         }
+        sw.checked = target[dataKey];
+        this._track(sw, target, dataKey, "switch");
       }
     }
     const services = this._config.services || [];
@@ -1843,7 +1884,6 @@ let LlmServerCardEditor = class extends HTMLElement {
         span.textContent = service.name || `Service ${idx + 1}`;
       }
     });
-    this._syncControls = this._syncControls.filter((c2) => c2.ctrl.isConnected);
   }
   /** Register a form control for in-place sync. */
   _track(control, obj, key, type) {
