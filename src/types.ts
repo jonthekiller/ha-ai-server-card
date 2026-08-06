@@ -1,16 +1,17 @@
 /**
  * Service status enum
  */
-export type ServiceStatus = 'running' | 'stopped' | 'restarting' | 'starting' | 'paused' | 'unknown';
+export type ServiceStatus =
+  'running' | 'stopped' | 'restarting' | 'starting' | 'paused' | 'unknown';
 
 /**
  * GPU metrics data
  */
 export interface GpuMetrics {
   usage_percent: number;
-  memory_used: number;    // MB
-  memory_total: number;   // MB
-  temperature: number;    // Celsius
+  memory_used: number; // MB
+  memory_total: number; // MB
+  temperature: number; // Celsius
 }
 
 /**
@@ -18,8 +19,8 @@ export interface GpuMetrics {
  */
 export interface SystemMetrics {
   cpu_percent: number;
-  memory_used: number;    // MB
-  memory_total: number;   // MB
+  memory_used: number; // MB
+  memory_total: number; // MB
 }
 
 /**

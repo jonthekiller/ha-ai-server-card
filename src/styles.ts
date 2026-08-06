@@ -159,7 +159,10 @@ export const cardStyles = css`
     border-radius: 12px;
     padding: 14px;
     border-left: 4px solid var(--service-color, var(--primary-color, #03a9f4));
-    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.3s ease;
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease,
+      border-color 0.3s ease;
     animation: card-fade-in 0.3s ease-out;
   }
 
@@ -219,7 +222,9 @@ export const cardStyles = css`
   /* === Service body (expand/collapse) === */
   .service-body {
     overflow: hidden;
-    transition: max-height 0.3s ease, opacity 0.25s ease;
+    transition:
+      max-height 0.3s ease,
+      opacity 0.25s ease;
     max-height: 0;
     opacity: 0;
     pointer-events: none;
@@ -241,7 +246,11 @@ export const cardStyles = css`
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: color-mix(in srgb, var(--service-color, var(--primary-color, #03a9f4)) 15%, transparent);
+    background: color-mix(
+      in srgb,
+      var(--service-color, var(--primary-color, #03a9f4)) 15%,
+      transparent
+    );
     display: flex;
     align-items: center;
     justify-content: center;
@@ -279,7 +288,9 @@ export const cardStyles = css`
     font-weight: 500;
     padding: 3px 10px;
     border-radius: 12px;
-    transition: background 0.3s ease, transform 0.3s ease;
+    transition:
+      background 0.3s ease,
+      transform 0.3s ease;
   }
 
   .status-indicator.flash {
@@ -287,11 +298,21 @@ export const cardStyles = css`
   }
 
   @keyframes status-flash {
-    0% { transform: scale(1); }
-    15% { transform: scale(1.25); }
-    40% { transform: scale(0.95); }
-    70% { transform: scale(1.05); }
-    100% { transform: scale(1); }
+    0% {
+      transform: scale(1);
+    }
+    15% {
+      transform: scale(1.25);
+    }
+    40% {
+      transform: scale(0.95);
+    }
+    70% {
+      transform: scale(1.05);
+    }
+    100% {
+      transform: scale(1);
+    }
   }
 
   .status-indicator.running {
@@ -351,8 +372,15 @@ export const cardStyles = css`
   }
 
   @keyframes status-pulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.5; transform: scale(0.85); }
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.5;
+      transform: scale(0.85);
+    }
   }
 
   /* === Model badge === */
@@ -496,7 +524,9 @@ export const cardStyles = css`
   .metric-fill {
     height: 100%;
     border-radius: 3px;
-    transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1), background 0.4s ease;
+    transition:
+      width 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      background 0.4s ease;
   }
 
   .metric-fill.normal {
@@ -645,7 +675,9 @@ export const cardStyles = css`
   }
 
   @keyframes spin {
-    to { transform: rotate(360deg); }
+    to {
+      transform: rotate(360deg);
+    }
   }
 
   /* === Empty state === */
@@ -663,7 +695,9 @@ export const cardStyles = css`
     padding: 4px;
     border-radius: 4px;
     color: var(--secondary-text-color, #757575);
-    transition: color 0.2s ease, transform 0.3s ease;
+    transition:
+      color 0.2s ease,
+      transform 0.3s ease;
     display: flex;
     align-items: center;
     justify-content: center;

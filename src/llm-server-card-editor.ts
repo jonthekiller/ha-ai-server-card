@@ -171,14 +171,11 @@ export class LlmServerCardEditor extends HTMLElement {
       .tog-label {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 10px;
         cursor: pointer;
       }
-      .checkbox {
-        width: 32px;
-        height: 18px;
-        cursor: pointer;
-        accent-color: var(--primary-color, #529cf6);
+      ha-switch.tog-switch {
+        --switch-unchecked-button-color: var(--primary-color, #529cf6);
       }
       .sub-section {
         margin: 8px 0;
@@ -405,12 +402,7 @@ export class LlmServerCardEditor extends HTMLElement {
     container.appendChild(this._makeSection('Server Metrics'));
     const serverMetricsDiv = document.createElement('div');
     serverMetricsDiv.className = 'grid';
-    [
-      'show_server_metrics',
-      'show_gpu',
-      'show_ram',
-      'show_temp',
-    ].forEach((key) => {
+    ['show_server_metrics', 'show_gpu', 'show_ram', 'show_temp'].forEach((key) => {
       let label = key
         .replace('show_', '')
         .replace('_', ' ')
@@ -424,11 +416,7 @@ export class LlmServerCardEditor extends HTMLElement {
     container.appendChild(this._makeSection('Service Display'));
     const serviceGrid = document.createElement('div');
     serviceGrid.className = 'grid';
-    [
-      'show_model',
-      'show_uptime',
-      'show_actions',
-    ].forEach((key) => {
+    ['show_model', 'show_uptime', 'show_actions'].forEach((key) => {
       let label = key
         .replace('show_', '')
         .replace('_', ' ')
@@ -798,7 +786,7 @@ export class LlmServerCardEditor extends HTMLElement {
       const numVal = type === 'number' ? Number(input.value) : 0;
       const strVal = type !== 'number' ? input.value : undefined;
       const finalVal = numVal > 0 ? numVal : strVal;
-      obj[key] = (finalVal === '' || finalVal === null) ? undefined : finalVal;
+      obj[key] = finalVal === '' || finalVal === null ? undefined : finalVal;
       this._fireConfigChanged();
     });
 
@@ -820,22 +808,41 @@ export class LlmServerCardEditor extends HTMLElement {
     labelEl.className = 'label';
     labelEl.textContent = label;
 
-    const select = document.createElement('select');
-    select.className = 'input';
+    const haSelect = document.createElement('ha-select');
+    (haSelect as any).label = label;
+    const currentVal = obj[key] ?? options[0]?.value ?? '';
     options.forEach((opt) => {
-      const option = document.createElement('option');
-      option.value = opt.value;
-      option.textContent = opt.label;
-      if (obj[key] === opt.value) option.selected = true;
-      select.appendChild(option);
+      const item = document.createElement('mwc-list-item');
+      item.setAttribute('graphic', 'icon');
+      item.textContent = opt.label;
+      if (opt.value === currentVal) {
+        (haSelect as any).selected = parseInt(opt.value, 10) || options.indexOf(opt);
+      }
+      haSelect.appendChild(item);
     });
-    select.addEventListener('change', () => {
-      obj[key] = select.value;
+    haSelect.addEventListener('change', () => {
+      const idx = (haSelect as any).selected ?? 0;
+      const val = options[idx]?.value ?? options[0]?.value;
+      obj[key] = val;
       this._fireConfigChanged();
     });
+    // Fallback: if ha-select doesn't render (custom element not loaded yet), defer
+    if (haSelect.localName === 'ha-select') {
+      // ha-select needs a tick to build picker inside shadow DOM
+      setTimeout(() => {
+        try {
+          const picker = haSelect.shadowRoot?.querySelector('ha-combo-box') as any;
+          if (picker && (picker as any).selected !== undefined) {
+            (picker as any).selected = (haSelect as any).selected ?? 0;
+          }
+        } catch {
+          /* ha-combo-box not yet in DOM */
+        }
+      }, 0);
+    }
 
     fieldDiv.appendChild(labelEl);
-    fieldDiv.appendChild(select);
+    fieldDiv.appendChild(haSelect);
     return fieldDiv;
   }
 
@@ -846,19 +853,17 @@ export class LlmServerCardEditor extends HTMLElement {
     const lbl = document.createElement('label');
     lbl.className = 'tog-label';
 
-    const cb = document.createElement('input');
-    cb.type = 'checkbox';
-    cb.className = 'checkbox';
-    cb.checked = !!(obj as any)[key];
-    cb.addEventListener('change', () => {
-      (obj as any)[key] = cb.checked ? true : false;
+    const sw = document.createElement('ha-switch');
+    (sw as any).checked = !!(obj as any)[key];
+    sw.addEventListener('change', () => {
+      (obj as any)[key] = (sw as any).checked === true ? true : false;
       this._fireConfigChanged();
     });
 
     const span = document.createElement('span');
     span.textContent = label;
 
-    lbl.appendChild(cb);
+    lbl.appendChild(sw);
     lbl.appendChild(span);
     div.appendChild(lbl);
     return div;

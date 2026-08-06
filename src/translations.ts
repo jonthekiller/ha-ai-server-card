@@ -26,31 +26,31 @@ export const translations: Record<string, TranslationMessages> = {
       seconds_ago: '{n}s ago',
       minutes_ago: '{n}m ago',
     },
-  toast: {
-    start: '{name}: Start',
-    stop: '{name}: Stop',
-    restart: '{name}: Restart',
-    failed: 'Failed: {name}',
+    toast: {
+      start: '{name}: Start',
+      stop: '{name}: Stop',
+      restart: '{name}: Restart',
+      failed: 'Failed: {name}',
+    },
+    action: {
+      start: 'Start',
+      stop: 'Stop',
+      restart: 'Restart',
+      logs: 'Logs',
+    },
+    perf: {
+      running: 'Running',
+      waiting: 'Waiting',
+      tok_iter: 'Gen tok/s',
+      ttft: 'TTFT',
+      itl: 'ITL',
+    },
+    metric: {
+      gpu: 'GPU',
+      ram: 'RAM',
+      temp: 'Temp',
+    },
   },
-  action: {
-    start: 'Start',
-    stop: 'Stop',
-    restart: 'Restart',
-    logs: 'Logs',
-  },
-  perf: {
-    running: 'Running',
-    waiting: 'Waiting',
-    tok_iter: 'Gen tok/s',
-    ttft: 'TTFT',
-    itl: 'ITL',
-  },
-  metric: {
-    gpu: 'GPU',
-    ram: 'RAM',
-    temp: 'Temp',
-  },
-},
   fr: {
     status: {
       running: 'Actif',
@@ -113,7 +113,7 @@ export function formatMessage(
   messages: TranslationMessages,
   category: string,
   key: string,
-  params?: Record<string, string | number>
+  params?: Record<string, string | number>,
 ): string {
   const msg = messages[category]?.[key] ?? key;
   if (!params) return msg;

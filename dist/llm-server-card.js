@@ -773,7 +773,10 @@ const cardStyles = i$4`
     border-radius: 12px;
     padding: 14px;
     border-left: 4px solid var(--service-color, var(--primary-color, #03a9f4));
-    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.3s ease;
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease,
+      border-color 0.3s ease;
     animation: card-fade-in 0.3s ease-out;
   }
 
@@ -833,7 +836,9 @@ const cardStyles = i$4`
   /* === Service body (expand/collapse) === */
   .service-body {
     overflow: hidden;
-    transition: max-height 0.3s ease, opacity 0.25s ease;
+    transition:
+      max-height 0.3s ease,
+      opacity 0.25s ease;
     max-height: 0;
     opacity: 0;
     pointer-events: none;
@@ -855,7 +860,11 @@ const cardStyles = i$4`
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: color-mix(in srgb, var(--service-color, var(--primary-color, #03a9f4)) 15%, transparent);
+    background: color-mix(
+      in srgb,
+      var(--service-color, var(--primary-color, #03a9f4)) 15%,
+      transparent
+    );
     display: flex;
     align-items: center;
     justify-content: center;
@@ -893,7 +902,9 @@ const cardStyles = i$4`
     font-weight: 500;
     padding: 3px 10px;
     border-radius: 12px;
-    transition: background 0.3s ease, transform 0.3s ease;
+    transition:
+      background 0.3s ease,
+      transform 0.3s ease;
   }
 
   .status-indicator.flash {
@@ -901,11 +912,21 @@ const cardStyles = i$4`
   }
 
   @keyframes status-flash {
-    0% { transform: scale(1); }
-    15% { transform: scale(1.25); }
-    40% { transform: scale(0.95); }
-    70% { transform: scale(1.05); }
-    100% { transform: scale(1); }
+    0% {
+      transform: scale(1);
+    }
+    15% {
+      transform: scale(1.25);
+    }
+    40% {
+      transform: scale(0.95);
+    }
+    70% {
+      transform: scale(1.05);
+    }
+    100% {
+      transform: scale(1);
+    }
   }
 
   .status-indicator.running {
@@ -965,8 +986,15 @@ const cardStyles = i$4`
   }
 
   @keyframes status-pulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.5; transform: scale(0.85); }
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.5;
+      transform: scale(0.85);
+    }
   }
 
   /* === Model badge === */
@@ -1110,7 +1138,9 @@ const cardStyles = i$4`
   .metric-fill {
     height: 100%;
     border-radius: 3px;
-    transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1), background 0.4s ease;
+    transition:
+      width 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      background 0.4s ease;
   }
 
   .metric-fill.normal {
@@ -1259,7 +1289,9 @@ const cardStyles = i$4`
   }
 
   @keyframes spin {
-    to { transform: rotate(360deg); }
+    to {
+      transform: rotate(360deg);
+    }
   }
 
   /* === Empty state === */
@@ -1277,7 +1309,9 @@ const cardStyles = i$4`
     padding: 4px;
     border-radius: 4px;
     color: var(--secondary-text-color, #757575);
-    transition: color 0.2s ease, transform 0.3s ease;
+    transition:
+      color 0.2s ease,
+      transform 0.3s ease;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1593,14 +1627,11 @@ let LlmServerCardEditor = class extends HTMLElement {
       .tog-label {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 10px;
         cursor: pointer;
       }
-      .checkbox {
-        width: 32px;
-        height: 18px;
-        cursor: pointer;
-        accent-color: var(--primary-color, #529cf6);
+      ha-switch.tog-switch {
+        --switch-unchecked-button-color: var(--primary-color, #529cf6);
       }
       .sub-section {
         margin: 8px 0;
@@ -1821,12 +1852,7 @@ let LlmServerCardEditor = class extends HTMLElement {
     container.appendChild(this._makeSection("Server Metrics"));
     const serverMetricsDiv = document.createElement("div");
     serverMetricsDiv.className = "grid";
-    [
-      "show_server_metrics",
-      "show_gpu",
-      "show_ram",
-      "show_temp"
-    ].forEach((key) => {
+    ["show_server_metrics", "show_gpu", "show_ram", "show_temp"].forEach((key) => {
       let label = key.replace("show_", "").replace("_", " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
       if (key === "show_server_metrics") label = "GPU / RAM / Temp";
       serverMetricsDiv.appendChild(this._makeToggle(key, label, opts));
@@ -1835,11 +1861,7 @@ let LlmServerCardEditor = class extends HTMLElement {
     container.appendChild(this._makeSection("Service Display"));
     const serviceGrid = document.createElement("div");
     serviceGrid.className = "grid";
-    [
-      "show_model",
-      "show_uptime",
-      "show_actions"
-    ].forEach((key) => {
+    ["show_model", "show_uptime", "show_actions"].forEach((key) => {
       let label = key.replace("show_", "").replace("_", " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
       serviceGrid.appendChild(this._makeToggle(key, label, opts));
     });
@@ -2137,21 +2159,37 @@ let LlmServerCardEditor = class extends HTMLElement {
     const labelEl = document.createElement("label");
     labelEl.className = "label";
     labelEl.textContent = label;
-    const select = document.createElement("select");
-    select.className = "input";
+    const haSelect = document.createElement("ha-select");
+    haSelect.label = label;
+    const currentVal = obj[key] ?? options[0]?.value ?? "";
     options.forEach((opt) => {
-      const option = document.createElement("option");
-      option.value = opt.value;
-      option.textContent = opt.label;
-      if (obj[key] === opt.value) option.selected = true;
-      select.appendChild(option);
+      const item = document.createElement("mwc-list-item");
+      item.setAttribute("graphic", "icon");
+      item.textContent = opt.label;
+      if (opt.value === currentVal) {
+        haSelect.selected = parseInt(opt.value, 10) || options.indexOf(opt);
+      }
+      haSelect.appendChild(item);
     });
-    select.addEventListener("change", () => {
-      obj[key] = select.value;
+    haSelect.addEventListener("change", () => {
+      const idx = haSelect.selected ?? 0;
+      const val = options[idx]?.value ?? options[0]?.value;
+      obj[key] = val;
       this._fireConfigChanged();
     });
+    if (haSelect.localName === "ha-select") {
+      setTimeout(() => {
+        try {
+          const picker = haSelect.shadowRoot?.querySelector("ha-combo-box");
+          if (picker && picker.selected !== void 0) {
+            picker.selected = haSelect.selected ?? 0;
+          }
+        } catch {
+        }
+      }, 0);
+    }
     fieldDiv.appendChild(labelEl);
-    fieldDiv.appendChild(select);
+    fieldDiv.appendChild(haSelect);
     return fieldDiv;
   }
   _makeToggle(key, label, obj) {
@@ -2159,17 +2197,15 @@ let LlmServerCardEditor = class extends HTMLElement {
     div.className = "tog";
     const lbl = document.createElement("label");
     lbl.className = "tog-label";
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.className = "checkbox";
-    cb.checked = !!obj[key];
-    cb.addEventListener("change", () => {
-      obj[key] = cb.checked ? true : false;
+    const sw = document.createElement("ha-switch");
+    sw.checked = !!obj[key];
+    sw.addEventListener("change", () => {
+      obj[key] = sw.checked === true ? true : false;
       this._fireConfigChanged();
     });
     const span = document.createElement("span");
     span.textContent = label;
-    lbl.appendChild(cb);
+    lbl.appendChild(sw);
     lbl.appendChild(span);
     div.appendChild(lbl);
     return div;
@@ -2577,7 +2613,11 @@ let LlmServerCard = class extends i$1 {
     return b`<div class="service-uptime">
       <ha-icon icon="mdi:clock-outline"></ha-icon>
       <span>${displayUptime()}</span>
-      ${isUnavailable ? b`<ha-icon class="entity-warning" icon="mdi:alert-circle-outline" title="Entity unavailable"></ha-icon>` : ""}
+      ${isUnavailable ? b`<ha-icon
+              class="entity-warning"
+              icon="mdi:alert-circle-outline"
+              title="Entity unavailable"
+            ></ha-icon>` : ""}
     </div>`;
   }
   _renderActions(service, status) {
