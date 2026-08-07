@@ -1985,19 +1985,35 @@ let LlmServerCardEditor = class extends HTMLElement {
     const labelEl = document.createElement("label");
     labelEl.className = "label";
     labelEl.textContent = label;
-    const haSelect = document.createElement("ha-select");
-    haSelect.label = label;
-    const currentIdx = values.findIndex((o2) => o2 === current);
+    const select = document.createElement("select");
+    select.style.width = "100%";
+    select.style.padding = "8px 12px";
+    select.style.borderRadius = "8px";
+    select.style.border = "1px solid color-mix(in srgb, var(--primary-text-color, #000) 20%, transparent)";
+    select.style.background = "var(--card-background-color, #fff)";
+    select.style.color = "var(--primary-text-color, #000)";
+    select.style.fontSize = "0.9rem";
+    select.style.fontFamily = "inherit";
+    select.style.cursor = "pointer";
+    select.style.outline = "none";
+    select.style.appearance = "none";
+    select.style.webkitAppearance = "none";
+    select.style.backgroundImage = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23529cf6' stroke-width='2' fill='none'/%3E%3C/svg%3E")`;
+    select.style.backgroundRepeat = "no-repeat";
+    select.style.backgroundPosition = "right 12px center";
+    select.style.paddingRight = "32px";
+    select.addEventListener("focus", () => select.style.borderColor = "var(--primary-color, #529cf6)");
+    select.addEventListener("blur", () => select.style.borderColor = "color-mix(in srgb, var(--primary-text-color, #000) 20%, transparent)");
     values.forEach((val, i3) => {
-      const item = document.createElement("mwc-list-item");
-      item.textContent = labels[i3];
-      haSelect.appendChild(item);
+      const opt = document.createElement("option");
+      opt.value = val;
+      opt.textContent = labels[i3];
+      if (val === current) opt.selected = true;
+      select.appendChild(opt);
     });
-    haSelect.selected = Math.max(0, currentIdx);
-    haSelect.addEventListener("selectionchanged", (e2) => onChange(values[e2.detail.index]));
-    haSelect.addEventListener("change", () => onChange(values[haSelect.selected] ?? values[0]));
+    select.addEventListener("change", () => onChange(select.value));
     field.appendChild(labelEl);
-    field.appendChild(haSelect);
+    field.appendChild(select);
     return field;
   }
   _makeToggle(key, label, checked, onChange) {

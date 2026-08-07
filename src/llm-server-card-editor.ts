@@ -595,21 +595,38 @@ export class LlmServerCardEditor extends HTMLElement {
     labelEl.className = 'label';
     labelEl.textContent = label;
 
-    const haSelect = document.createElement('ha-select');
-    (haSelect as any).label = label;
-    const currentIdx = values.findIndex((o: string) => o === current);
+    // Use native <select> — ha-select has Material Web init issues in dynamic editors
+    const select = document.createElement('select');
+    select.style.width = '100%';
+    select.style.padding = '8px 12px';
+    select.style.borderRadius = '8px';
+    select.style.border = '1px solid color-mix(in srgb, var(--primary-text-color, #000) 20%, transparent)';
+    select.style.background = 'var(--card-background-color, #fff)';
+    select.style.color = 'var(--primary-text-color, #000)';
+    select.style.fontSize = '0.9rem';
+    select.style.fontFamily = 'inherit';
+    select.style.cursor = 'pointer';
+    select.style.outline = 'none';
+    select.style.appearance = 'none';
+    select.style.webkitAppearance = 'none';
+    select.style.backgroundImage = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23529cf6' stroke-width='2' fill='none'/%3E%3C/svg%3E")`;
+    select.style.backgroundRepeat = 'no-repeat';
+    select.style.backgroundPosition = 'right 12px center';
+    select.style.paddingRight = '32px';
+    select.addEventListener('focus', () => select.style.borderColor = 'var(--primary-color, #529cf6)');
+    select.addEventListener('blur', () => select.style.borderColor = 'color-mix(in srgb, var(--primary-text-color, #000) 20%, transparent)');
+
     values.forEach((val, i) => {
-      const item = document.createElement('mwc-list-item');
-      item.textContent = labels[i];
-      haSelect.appendChild(item);
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = labels[i];
+      if (val === current) opt.selected = true;
+      select.appendChild(opt);
     });
-    (haSelect as any).selected = Math.max(0, currentIdx);
-    // ha-select fires 'selectionchanged' with { detail: { index } }
-    haSelect.addEventListener('selectionchanged', (e: any) => onChange(values[e.detail.index]));
-    haSelect.addEventListener('change', () => onChange(values[(haSelect as any).selected] ?? values[0]));
+    select.addEventListener('change', () => onChange(select.value));
 
     field.appendChild(labelEl);
-    field.appendChild(haSelect);
+    field.appendChild(select);
     return field;
   }
 
