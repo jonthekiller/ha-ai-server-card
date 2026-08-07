@@ -1,9 +1,13 @@
 # AI Server Card
 
-A custom Home Assistant Lovelace card for managing AI inference servers. Monitor status, GPU/CPU metrics, and control services directly from your dashboard.
+A custom Home Assistant Lovelace card for managing AI inference servers. Monitor status, GPU/RAM/temperature metrics, and control services directly from your dashboard.
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![Version](https://img.shields.io/badge/version-1.2.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
+
+## Screenshots
+
+![AI Server Card](docs/screenshot.png)
 
 ## Features
 
@@ -11,17 +15,17 @@ A custom Home Assistant Lovelace card for managing AI inference servers. Monitor
 - **Optimistic UI** — Status updates instantly after action (start/stop/restart), reverts on error
 - **Toast Notifications** — Visual feedback on every action (success/error)
 - **Server Metrics** — Shared GPU/RAM/temperature bars for multi-model setups
-- **Per-Service Metrics** — VRAM, temperature, TPS, context length per service
+- **Per-Service Metrics** — GPU usage, VRAM, temperature, model info per service
 - **vLLM Performance** — Running, waiting, TTFT, ITL (inter-token latency) and tokens/iter per service
 - **Expand/Collapse** — Collapsible per-service metrics with animated chevron (compact mode collapses by default)
 - **Last Updated** — Relative "last update" timestamp in the header
 - **Entity Warning** — Orange indicator when an entity is unavailable
-- **Service Controls** — Start, stop, restart services with one click; buttons disabled during transitions
+- **Service Controls** — Start, stop, restart, logs with one click; buttons disabled during transitions
 - **Manual Refresh** — Force-refresh button to sync card with current HA state
 - **i18n** — French/English translations auto-detected from HA language (`hass.language`)
 - **Mushroom Style** — Clean, modern design matching the Mushroom card ecosystem
-- **Configurable** — Custom refresh interval, compact mode, show/hide metrics
-- **Multi-Service** — Manage multiple AI services (vLLM, Ollama, llama.cpp, etc.)
+- **Configurable** — Custom refresh interval, compact mode, show/hide individual metrics
+- **Multi-Service** — Manage multiple AI services (vLLM, Ollama, llama.cpp, ds4-server, etc.)
 
 ## Installation
 
@@ -56,30 +60,75 @@ Copy `sensors-ai-server.yaml` and `shell_command-ai-server.yaml` to `/config/` o
    ```
 3. **Restart** Home Assistant
 
-### 3. Card Configuration
+### 3. vLLM Metrics Script (Recommended)
+
+The `scripts/vllm_metrics.sh` script provides a single JSON sensor for all vLLM performance metrics. It **auto-detects** whether the backend is vLLM or ds4-server.
+
+**Setup:**
+1. Copy `scripts/vllm_metrics.sh` to your AI server (e.g. `/config/scripts/vllm_metrics.sh`)
+2. Make executable: `chmod +x /config/scripts/vllm_metrics.sh`
+3. Create a sensor in `sensors-ai-server.yaml`:
+   ```yaml
+   - platform: command_line
+     name: "vLLM Metrics"
+     command: "bash /config/scripts/vllm_metrics.sh 10002 'your-model-name'"
+     json_attributes:
+       - running
+       - waiting
+       - ttft
+       - itl
+       - tokens
+       - ctx
+       - model
+       - uptime
+     scan_interval: 15
+     value_template: "{{ value_json.running | default(0) }}"
+   ```
+
+**Usage:** `vllm_metrics.sh PORT [MODEL]`
+- `PORT` — metrics endpoint port (e.g. `10002`)
+- `MODEL` — model name for vLLM filtering (ignored for ds4-server)
+
+**Output:** `{"running":3,"waiting":0,"ttft":450,"itl":85,"tokens":256,"ctx":12000,"model":"Qwen3.6-27B","uptime":86400}`
+
+| Field | Description |
+|-------|-------------|
+| `running` | Concurrent requests |
+| `waiting` | Queue depth |
+| `ttft` | Time to First Token (ms) |
+| `itl` | Inter-Token Latency (ms) |
+| `tokens` | Tokens per iteration |
+| `ctx` | Context length (derived) |
+| `model` | Serving model (auto-detected from `/v1/models`) |
+| `uptime` | Process uptime (seconds) |
+
+### 4. Card Configuration
 
 ```yaml
 type: custom:llm-server-card
 server:
   name: AI Server
-  ip: 192.168.1.XX  # your AI server IP
   metrics:  # Shared server-level metrics (displayed once)
     gpu_entity: sensor.ai_gpu_usage
     memory_entity: sensor.ai_uma_memory_usage
     temperature_entity: sensor.ai_gpu_temperature
 services:
-  - name: "Qwen3.6-27B"
-    status_entity: sensor.ai_vllm_status_27b
-    start_service: shell_command.vllm_27b_start
-    stop_service: shell_command.vllm_27b_stop
-    restart_service: shell_command.vllm_27b_restart
-  - name: "Qwen3.6-35B"
-    status_entity: sensor.ai_vllm_status_35b
-    start_service: shell_command.vllm_35b_start
-    stop_service: shell_command.vllm_35b_stop
-    restart_service: shell_command.vllm_35b_restart
+  - name: "Service 1"
+    icon: "mdi:cpu-64-bit"
+    color: "#4fc3f7"
+    status_entity: sensor.service_1_status
+    model_entity: sensor.service_1_model
+    uptime_entity: sensor.service_1_uptime
+    gpu_entity: sensor.service_1_gpu
+    temperature_entity: sensor.service_1_temp
+    metrics_entity: sensor.vllm_metrics_1
+    start_service: shell_command.service_1_start
+    stop_service: shell_command.service_1_stop
+    restart_service: shell_command.service_1_restart
+    logs_service: shell_command.service_1_logs
 options:
   refresh_interval: 15
+  compact: true
 ```
 
 ## Configuration Options
@@ -89,11 +138,9 @@ options:
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `server.name` | string | — | Server display name |
-| `server.ip` | string | — | Server IP address (optional) |
-| `server.connection_type` | string | `shell_command` | Connection type |
 | `server.metrics` | object | — | Shared server-level metrics |
 | `server.metrics.gpu_entity` | string | — | GPU usage entity (%) |
-| `server.metrics.memory_entity` | string | — | Memory/VRAM usage entity (%) |
+| `server.metrics.memory_entity` | string | — | RAM/VRAM usage entity (%) |
 | `server.metrics.temperature_entity` | string | — | Temperature entity (°C) |
 
 ### Services
@@ -101,18 +148,13 @@ options:
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `services[].name` | string | — | Service display name |
-| `services[].container` | string | — | Docker container name |
 | `services[].icon` | string | auto | MDI icon name |
+| `services[].color` | string | — | Custom service color (hex) |
 | `services[].status_entity` | string | — | HA entity for status |
 | `services[].model_entity` | string | — | HA entity for current model |
 | `services[].gpu_entity` | string | — | HA entity for GPU usage (%) |
-| `services[].vram_entity` | string | — | HA entity for VRAM usage (MB) |
 | `services[].temperature_entity` | string | — | HA entity for GPU temp (°C) |
-| `services[].memory_entity` | string | — | HA entity for memory usage (%) |
-| `services[].cpu_entity` | string | — | HA entity for CPU usage (%) |
-| `services[].tps_entity` | string | — | HA entity for tokens/sec |
-| `services[].context_entity` | string | — | HA entity for context length |
-| `services[].metrics_entity` | string | — | HA entity for vLLM performance (JSON: running, waiting, ttft, itl, tokens) |
+| `services[].metrics_entity` | string | — | HA entity for vLLM performance (JSON: running, waiting, ttft, itl, tokens, ctx, model, uptime) |
 | `services[].uptime_entity` | string | — | HA entity for uptime |
 | `services[].start_service` | string | — | HA service to start |
 | `services[].stop_service` | string | — | HA service to stop |
@@ -123,16 +165,19 @@ options:
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
+| `options.show_server_metrics` | boolean | `true` | Show shared server metrics |
 | `options.show_gpu` | boolean | `true` | Show GPU usage |
-| `options.show_vram` | boolean | `true` | Show VRAM usage |
-| `options.show_temperature` | boolean | `true` | Show GPU temperature |
-| `options.show_memory` | boolean | `true` | Show memory usage |
-| `options.show_cpu` | boolean | `false` | Show CPU usage |
-| `options.show_tps` | boolean | `true` | Show tokens/sec |
-| `options.show_context` | boolean | `true` | Show context length |
+| `options.show_ram` | boolean | `true` | Show RAM/VRAM usage |
+| `options.show_temp` | boolean | `true` | Show temperature |
 | `options.show_uptime` | boolean | `true` | Show uptime |
 | `options.show_model` | boolean | `true` | Show current model |
 | `options.show_actions` | boolean | `true` | Show action buttons |
+| `options.show_performance` | boolean | `true` | Show vLLM performance section |
+| `options.show_running` | boolean | `true` | Show running requests |
+| `options.show_waiting` | boolean | `true` | Show waiting queue |
+| `options.show_ttft` | boolean | `true` | Show TTFT |
+| `options.show_itl` | boolean | `true` | Show ITL |
+| `options.show_tok_iter` | boolean | `true` | Show tokens/iter |
 | `options.refresh_interval` | number | `30` | Auto-refresh interval (seconds) |
 | `options.compact` | boolean | `false` | Compact display mode |
 
@@ -157,75 +202,11 @@ DGX Spark uses **Unified Memory Architecture (UMA)** where CPU and GPU share a 1
 | Sensor | Command | Interval |
 |--------|---------|----------|
 | GPU Usage | `nvidia-smi --query-gpu=utilization.gpu` | 15s |
-| VRAM Usage | `nvidia-smi --query-gpu=memory.used,memory.total` | 15s |
 | GPU Temp | `nvidia-smi --query-gpu=temperature.gpu` | 30s |
 | UMA Memory | `free -m \| awk 'NR==2{printf "%.1f", \$3/\$2*100}'` | 15s |
 | vLLM Status | `docker inspect --format='{{.State.Status}}' vllm` | 30s |
 | vLLM Model | `curl localhost:8000/v1/models \| jq` | 5min |
-| vLLM TPS | `curl localhost:8000/metrics` | 10s |
-| vLLM Context | `curl localhost:8000/v1/models \| jq` | 5min |
-| vLLM Uptime | `docker inspect --format='{{.State.StartedAt}}'` | 60s |
-
-## vLLM Performance Metrics (JSON Sensor)
-
-A single sensor can capture all vLLM performance metrics for one model:
-
-```yaml
-- platform: command_line
-  name: "vLLM 27B Metrics"
-  command: >
-    ssh -i /config/ssh_key user@server "
-    curl -s localhost:8000/metrics | grep 'model_name=Qwen3.6-27B' | awk '
-    BEGIN { r=0; w=0; s=0; n=0; is=0; ic=0; k=0 }
-    /num_requests_running/ { r=\$2 }
-    /num_requests_waiting/ { w=\$2 }
-    /time_to_first_token_seconds_sum/ { s=\$2 }
-    /time_to_first_token_seconds_count/ { n=\$2 }
-    /time_per_output_token_seconds_sum/ { is=\$2 }
-    /time_per_output_token_seconds_count/ { ic=\$2 }
-    /iteration_tokens_total_sum/ { k=\$2 }
-    END { t=(n>0?s/n*1000:0); lat=(ic>0?is/ic*1000:0); printf \"{\\\"running\\\":%s,\\\"waiting\\\":%s,\\\"ttft\\\":%.0f,\\\"itl\\\":%.0f,\\\"tokens\\\":%s}\n\", r, w, t, lat, k }'
-    "
-  json_attributes:
-    - running
-    - waiting
-    - ttft
-    - itl
-    - tokens
-  scan_interval: 15
-  value_template: "{{ value_json.running | default(0) }}"
-```
-
-**Output:** `{"running":3,"waiting":0,"ttft":450,"itl":85,"tokens":256}`
-
-**Card config:**
-```yaml
-services:
-  - name: "Qwen3.6-27B"
-    status_entity: sensor.spark_qwen3_6_27b_status
-    metrics_entity: sensor.vllm_27b_metrics
-```
-
-The card displays:
-- **Running** — concurrent requests
-- **Waiting** — queue depth (orange if > 0)
-- **TTFT** — Time to First Token (ms, bar 0-8000ms)
-- **ITL** — Inter-Token Latency (ms, bar 0-300ms)
-- **Tok/Iter** — tokens per iteration
-
-## Screenshots
-
-*(Coming soon)*
-
-## Roadmap
-
-- [ ] Docker API direct connection
-- [ ] Real-time WebSocket updates
-- [ ] Service logs viewer
-- [ ] Template support for custom metrics
-- [ ] Multi-server support
-- [ ] Dark mode polish
-- [ ] Publish on GitHub for HACS
+| vLLM Metrics | `bash /config/scripts/vllm_metrics.sh 10002 'model'` | 15s |
 
 ## License
 
