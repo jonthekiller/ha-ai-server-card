@@ -1665,18 +1665,15 @@ let LlmServerCardEditor = class extends HTMLElement {
     );
     const metrics = server.metrics || {};
     container.appendChild(this._section("Server Metrics (shared across services)", true));
-    const mDiv = document.createElement("div");
-    mDiv.className = "entity-grid";
     [
       ["gpu_entity", "GPU entity"],
       ["memory_entity", "Memory entity"],
       ["temperature_entity", "Temperature entity"]
     ].forEach(([key, lbl]) => {
-      mDiv.appendChild(
+      container.appendChild(
         this._entityField(lbl, String(metrics[key] ?? ""), (v2) => this._setServerMetric(key, v2), ["sensor"])
       );
     });
-    container.appendChild(mDiv);
     container.appendChild(this._section("Services"));
     const services = c2.services || [];
     services.forEach((svc, idx) => {
@@ -1968,6 +1965,7 @@ let LlmServerCardEditor = class extends HTMLElement {
     container.appendChild(hint);
     const grid = document.createElement("div");
     grid.className = "entity-grid";
+    const servicesList = this._serviceOptions();
     [
       ["start_service", "Start"],
       ["stop_service", "Stop"],
@@ -1975,7 +1973,7 @@ let LlmServerCardEditor = class extends HTMLElement {
       ["logs_service", "Logs"]
     ].forEach(([key, label]) => {
       grid.appendChild(
-        this._makeField(label, service[key] ?? "", (v2) => this._setService(idx, key, v2))
+        this._serviceField(label, service[key] ?? "", servicesList, (v2) => this._setService(idx, key, v2))
       );
     });
     container.appendChild(grid);
@@ -2039,9 +2037,8 @@ let LlmServerCardEditor = class extends HTMLElement {
     picker.label = label;
     picker.setAttribute("fullwidth", "");
     if (filterEntityTypes) picker.filterEntityTypes = filterEntityTypes;
-    picker.addEventListener("change", (e2) => {
-      const item = e2.detail?.value;
-      onChange(Array.isArray(item) ? item[0] || "" : item || "");
+    picker.addEventListener("value-changed", () => {
+      onChange(Array.isArray(picker.value) ? picker.value[0] || "" : picker.value || "");
     });
     field.appendChild(picker);
     return field;
@@ -2065,6 +2062,37 @@ let LlmServerCardEditor = class extends HTMLElement {
     field.appendChild(labelEl);
     field.appendChild(select);
     return field;
+  }
+  _serviceOptions() {
+    if (!this.hass?.services) return [];
+    const out = [];
+    const domains = Object.keys(this.hass.services);
+    for (const domain of domains) {
+      const methods = Object.keys(this.hass.services[domain]);
+      for (const method of methods) {
+        out.push(`${domain}.${method}`);
+      }
+    }
+    return out.sort();
+  }
+  _serviceField(label, value, options, onChange) {
+    const field = document.createElement("div");
+    field.className = "field";
+    const haCombo = customElements.get("ha-combo-box");
+    if (haCombo) {
+      const combo = document.createElement("ha-combo-box");
+      combo.label = label;
+      combo.setAttribute("fullwidth", "");
+      combo.filter = value;
+      combo.items = options;
+      combo.addEventListener("change", () => {
+        const val = Array.isArray(combo.value) ? combo.value[0] : combo.value ?? "";
+        onChange(String(val || ""));
+      });
+      field.appendChild(combo);
+      return field;
+    }
+    return this._makeField(label, value, onChange);
   }
   _makeToggle(key, label, checked, onChange) {
     const div = document.createElement("div");
@@ -2202,6 +2230,7 @@ let LlmServerCardEditor = class extends HTMLElement {
       }
       .help-box strong { color: var(--primary-text-color, #000); }
       .entity-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      ha-entity-picker { min-width: 0; }
     `;
   }
 };
