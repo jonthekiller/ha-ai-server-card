@@ -2,7 +2,7 @@ import { LitElement, html, css, TemplateResult, CSSResultGroup } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { cardStyles } from './styles';
-import { CARD_NAME, DEFAULT_REFRESH_INTERVAL } from './const';
+import { CARD_NAME, CARD_VERSION, DEFAULT_REFRESH_INTERVAL } from './const';
 import {
   LlmServerCardConfig,
   ServiceConfig,
@@ -22,6 +22,8 @@ import {
 import { translations, getLocale, formatMessage, TranslationMessages } from './translations';
 // Ensure editor custom element is registered and bundled
 import './llm-server-card-editor';
+
+console.log(`[llm-server-card] v${CARD_VERSION}`);
 
 declare global {
   interface HTMLElementEventMap {
@@ -695,6 +697,10 @@ export class LlmServerCard extends LitElement {
     if (this._config) {
       this._setupRefresh();
     }
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
   }
 
   disconnectedCallback(): void {

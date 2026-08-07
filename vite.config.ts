@@ -2,6 +2,9 @@ import { defineConfig } from 'vite';
 import { resolve } from 'path';
 
 export default defineConfig({
+  define: {
+    '__CARD_VERSION__': JSON.stringify(new Date().toISOString().replace('T', '-').split('.')[0]),
+  },
   build: {
     lib: {
       entry: resolve(__dirname, 'src/llm-server-card.ts'),

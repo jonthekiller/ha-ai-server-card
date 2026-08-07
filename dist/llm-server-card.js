@@ -1387,6 +1387,7 @@ const cardStyles = i$4`
 const CARD_NAME = "llm-server-card";
 const EDITOR_NAME = "llm-server-card-editor";
 const DEFAULT_REFRESH_INTERVAL = 30;
+const CARD_VERSION = "2026-08-07-12:27:28";
 function getMetricColorClass(value) {
   if (value >= 90) return "critical";
   if (value >= 75) return "warning";
@@ -2078,24 +2079,9 @@ let LlmServerCardEditor = class extends HTMLElement {
     return out.sort();
   }
   _serviceField(label, value, action, onChange) {
-    const field = document.createElement("div");
-    field.className = "field service-field";
-    const haCombo = customElements.get("ha-combo-box");
-    if (haCombo) {
-      const combo = document.createElement("ha-combo-box");
-      combo.label = label;
-      combo.setAttribute("fullwidth", "");
-      combo.filter = value;
-      combo.value = value ? [value] : [];
-      combo.items = this._serviceOptions(action);
-      combo.addEventListener("change", () => {
-        const val = Array.isArray(combo.value) ? combo.value[0] : combo.value ?? "";
-        onChange(String(val || ""));
-      });
-      field.appendChild(combo);
-      return field;
-    }
-    return this._makeField(label, value, onChange);
+    const opts = ["", ...this._serviceOptions(action)];
+    const lbls = ["—", ...opts.slice(1)];
+    return this._makeSelect(label, opts, lbls, value, onChange);
   }
   _makeToggle(key, label, checked, onChange) {
     const div = document.createElement("div");
@@ -2258,6 +2244,7 @@ var __decorateClass = (decorators, target, key, kind) => {
   if (kind && result) __defProp(target, key, result);
   return result;
 };
+console.log(`[llm-server-card] v${CARD_VERSION}`);
 let LlmServerCard = class extends i$1 {
   constructor() {
     super(...arguments);
@@ -2796,6 +2783,9 @@ let LlmServerCard = class extends i$1 {
     if (this._config) {
       this._setupRefresh();
     }
+  }
+  connectedCallback() {
+    super.connectedCallback();
   }
   disconnectedCallback() {
     super.disconnectedCallback();

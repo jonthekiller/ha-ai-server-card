@@ -725,24 +725,9 @@ export class LlmServerCardEditor extends HTMLElement {
     action: string,
     onChange: (val: string) => void,
   ): HTMLDivElement {
-    const field = document.createElement('div');
-    field.className = 'field service-field';
-    const haCombo = customElements.get('ha-combo-box');
-    if (haCombo) {
-      const combo = document.createElement('ha-combo-box') as any;
-      combo.label = label;
-      combo.setAttribute('fullwidth', '');
-      combo.filter = value;
-      combo.value = value ? [value] : [];
-      combo.items = this._serviceOptions(action);
-      combo.addEventListener('change', () => {
-        const val = Array.isArray(combo.value) ? combo.value[0] : (combo.value ?? '');
-        onChange(String(val || ''));
-      });
-      field.appendChild(combo);
-      return field;
-    }
-    return this._makeField(label, value, onChange);
+    const opts = ['', ...this._serviceOptions(action)];
+    const lbls = ['—', ...opts.slice(1)];
+    return this._makeSelect(label, opts, lbls, value, onChange);
   }
 
   private _makeToggle(
