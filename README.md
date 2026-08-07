@@ -120,8 +120,6 @@ services:
     status_entity: sensor.service_1_status
     model_entity: sensor.service_1_model
     uptime_entity: sensor.service_1_uptime
-    gpu_entity: sensor.service_1_gpu
-    temperature_entity: sensor.service_1_temp
     metrics_entity: sensor.llm_metrics_1
     start_service: shell_command.service_1_start
     stop_service: shell_command.service_1_stop
@@ -153,8 +151,6 @@ options:
 | `services[].color` | string | — | Custom service color (hex) |
 | `services[].status_entity` | string | — | HA entity for status |
 | `services[].model_entity` | string | — | HA entity for current model |
-| `services[].gpu_entity` | string | — | HA entity for GPU usage (%) |
-| `services[].temperature_entity` | string | — | HA entity for GPU temp (°C) |
 | `services[].metrics_entity` | string | — | HA entity for vLLM performance (JSON: running, waiting, ttft, itl, tokens, ctx, model, uptime) |
 | `services[].uptime_entity` | string | — | HA entity for uptime |
 | `services[].start_service` | string | — | HA service to start |
