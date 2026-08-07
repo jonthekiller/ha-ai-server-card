@@ -7,7 +7,6 @@
  */
 export interface ServiceConfig {
   name: string;
-  container: string;
   status_entity?: string;
   // Info
   model_entity?: string;
@@ -39,7 +38,6 @@ export interface ServerMetrics {
 export interface ServerConfig {
   name: string;
   ip?: string;
-  connection_type?: 'shell_command' | 'ssh_addon' | 'docker_api';
   metrics?: ServerMetrics;
 }
 

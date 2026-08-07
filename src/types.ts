@@ -45,7 +45,6 @@ export type MetricType = 'gauge' | 'value' | 'rate' | 'info';
 export interface ServiceInfo {
   name: string;
   status: ServiceStatus;
-  container_name: string;
   model?: string;
   gpu_metrics?: GpuMetrics;
   system_metrics?: SystemMetrics;

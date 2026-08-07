@@ -1387,7 +1387,7 @@ const cardStyles = i$4`
 const CARD_NAME = "llm-server-card";
 const EDITOR_NAME = "llm-server-card-editor";
 const DEFAULT_REFRESH_INTERVAL = 30;
-const CARD_VERSION = "2026-08-07-12:27:28";
+const CARD_VERSION = "2026-08-07-13:10:32";
 function getMetricColorClass(value) {
   if (value >= 90) return "critical";
   if (value >= 75) return "warning";
@@ -1517,10 +1517,10 @@ var __decorateClass$1 = (decorators, target, key, kind) => {
   return result;
 };
 function defaultServer() {
-  return { name: "Inference Server", connection_type: "shell_command" };
+  return { name: "Inference Server" };
 }
 function defaultService(index) {
-  return { name: `Service ${index}`, container: `service-${index}` };
+  return { name: `Service ${index}` };
 }
 function defaultOptions() {
   return {
@@ -1653,15 +1653,6 @@ let LlmServerCardEditor = class extends HTMLElement {
         "Server IP (optional)",
         server.ip ?? "",
         (v2) => this._setServer("ip", v2)
-      )
-    );
-    container.appendChild(
-      this._makeSelect(
-        "Connection type",
-        ["shell_command", "ssh_addon", "docker_api"],
-        ["Shell Command", "SSH Addon", "Docker API"],
-        server.connection_type ?? "shell_command",
-        (val) => this._setServer("connection_type", val)
       )
     );
     const metrics = server.metrics || {};
@@ -1892,9 +1883,6 @@ let LlmServerCardEditor = class extends HTMLElement {
   _tabBasic(service, idx) {
     const container = document.createElement("div");
     container.appendChild(
-      this._makeField("Container name", service.container ?? "", (v2) => this._setService(idx, "container", v2))
-    );
-    container.appendChild(
       this._entityField("Status entity (required)", service.status_entity ?? "", (v2) => this._setService(idx, "status_entity", v2), ["sensor", "binary_sensor"])
     );
     const styleLabel = document.createElement("div");
@@ -2112,9 +2100,9 @@ let LlmServerCardEditor = class extends HTMLElement {
       <p style="margin: 0 0 6px 0; font-weight: 600; color: var(--primary-text-color, #000);">
         ℹ️ Configuration Help
       </p>
-      <p style="margin: 0 0 4px 0;"><strong>Server:</strong> Define your AI server name and connection type.</p>
+      <p style="margin: 0 0 4px 0;"><strong>Server:</strong> Define your AI server name.</p>
       <p style="margin: 0 0 4px 0;"><strong>Server Metrics:</strong> Shared metrics (GPU, RAM, temperature) displayed once for all services.</p>
-      <p style="margin: 0 0 4px 0;"><strong>Services:</strong> Add each AI service with its container name and associated HA entities.</p>
+      <p style="margin: 0 0 4px 0;"><strong>Services:</strong> Add each AI service with its associated HA entities.</p>
       <p style="margin: 0 0 4px 0;"><strong>Display Options:</strong> Customize which metrics and info to show.</p>
       <p style="margin: 0; color: var(--secondary-text-color);">Entity IDs can be left blank — the card will show a placeholder when no entity is set.</p>
     `;
@@ -2267,13 +2255,11 @@ let LlmServerCard = class extends i$1 {
       type: `custom:${CARD_NAME}`,
       title: "AI Server",
       server: {
-        name: "Inference Server",
-        connection_type: "shell_command"
+        name: "Inference Server"
       },
       services: [
         {
           name: "vLLM",
-          container: "vllm",
           status_entity: "sensor.vllm_status",
           start_service: "shell_command.vllm_start",
           stop_service: "shell_command.vllm_stop",

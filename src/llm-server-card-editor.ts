@@ -25,11 +25,11 @@ declare global {
 /* ── Defaults ──────────────────────────────────── */
 
 function defaultServer(): ServerConfig {
-  return { name: 'Inference Server', connection_type: 'shell_command' };
+  return { name: 'Inference Server' };
 }
 
 function defaultService(index: number): ServiceConfig {
-  return { name: `Service ${index}`, container: `service-${index}` };
+  return { name: `Service ${index}` };
 }
 
 function defaultOptions(): DisplayOptions {
@@ -205,16 +205,6 @@ export class LlmServerCardEditor extends HTMLElement {
         this._setServer('ip', v),
       ),
     );
-    container.appendChild(
-      this._makeSelect(
-        'Connection type',
-        ['shell_command', 'ssh_addon', 'docker_api'],
-        ['Shell Command', 'SSH Addon', 'Docker API'],
-        server.connection_type ?? 'shell_command',
-        (val) => this._setServer('connection_type', val),
-      ),
-    );
-
     // Server Metrics (shared) — each picker on its own full-width line
     const metrics: ServerMetrics = (server as any).metrics || {};
     container.appendChild(this._section('Server Metrics (shared across services)', true));
@@ -481,9 +471,6 @@ export class LlmServerCardEditor extends HTMLElement {
 
   private _tabBasic(service: ServiceConfig, idx: number): HTMLDivElement {
     const container = document.createElement('div');
-    container.appendChild(
-      this._makeField('Container name', (service as any).container ?? '', (v) => this._setService(idx, 'container', v)),
-    );
     container.appendChild(
       this._entityField('Status entity (required)', (service as any).status_entity ?? '', (v) => this._setService(idx, 'status_entity', v), ['sensor', 'binary_sensor']),
     );
@@ -770,9 +757,9 @@ export class LlmServerCardEditor extends HTMLElement {
       <p style="margin: 0 0 6px 0; font-weight: 600; color: var(--primary-text-color, #000);">
         ℹ️ Configuration Help
       </p>
-      <p style="margin: 0 0 4px 0;"><strong>Server:</strong> Define your AI server name and connection type.</p>
+      <p style="margin: 0 0 4px 0;"><strong>Server:</strong> Define your AI server name.</p>
       <p style="margin: 0 0 4px 0;"><strong>Server Metrics:</strong> Shared metrics (GPU, RAM, temperature) displayed once for all services.</p>
-      <p style="margin: 0 0 4px 0;"><strong>Services:</strong> Add each AI service with its container name and associated HA entities.</p>
+      <p style="margin: 0 0 4px 0;"><strong>Services:</strong> Add each AI service with its associated HA entities.</p>
       <p style="margin: 0 0 4px 0;"><strong>Display Options:</strong> Customize which metrics and info to show.</p>
       <p style="margin: 0; color: var(--secondary-text-color);">Entity IDs can be left blank — the card will show a placeholder when no entity is set.</p>
     `;

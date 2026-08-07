@@ -77,12 +77,10 @@ export class LlmServerCard extends LitElement {
       title: 'AI Server',
       server: {
         name: 'Inference Server',
-        connection_type: 'shell_command',
       },
       services: [
         {
           name: 'vLLM',
-          container: 'vllm',
           status_entity: 'sensor.vllm_status',
           start_service: 'shell_command.vllm_start',
           stop_service: 'shell_command.vllm_stop',
