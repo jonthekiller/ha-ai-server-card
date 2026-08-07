@@ -1994,10 +1994,8 @@ let LlmServerCardEditor = class extends HTMLElement {
       haSelect.appendChild(item);
     });
     haSelect.selected = Math.max(0, currentIdx);
-    haSelect.addEventListener("change", () => {
-      const idx = haSelect.selected ?? 0;
-      onChange(values[idx]);
-    });
+    haSelect.addEventListener("selectionchanged", (e2) => onChange(values[e2.detail.index]));
+    haSelect.addEventListener("change", () => onChange(values[haSelect.selected] ?? values[0]));
     field.appendChild(labelEl);
     field.appendChild(haSelect);
     return field;

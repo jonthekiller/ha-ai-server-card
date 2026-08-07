@@ -604,10 +604,9 @@ export class LlmServerCardEditor extends HTMLElement {
       haSelect.appendChild(item);
     });
     (haSelect as any).selected = Math.max(0, currentIdx);
-    haSelect.addEventListener('change', () => {
-      const idx = (haSelect as any).selected ?? 0;
-      onChange(values[idx]);
-    });
+    // ha-select fires 'selectionchanged' with { detail: { index } }
+    haSelect.addEventListener('selectionchanged', (e: any) => onChange(values[e.detail.index]));
+    haSelect.addEventListener('change', () => onChange(values[(haSelect as any).selected] ?? values[0]));
 
     field.appendChild(labelEl);
     field.appendChild(haSelect);
