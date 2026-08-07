@@ -16,7 +16,7 @@ A custom Home Assistant Lovelace card for managing AI inference servers. Monitor
 - **Toast Notifications** — Visual feedback on every action (success/error)
 - **Server Metrics** — Shared GPU/RAM/temperature bars for multi-model setups
 - **Per-Service Metrics** — GPU usage, VRAM, temperature, model info per service
-- **vLLM Performance** — Running, waiting, TTFT, ITL (inter-token latency) and tokens/iter per service
+- **LLM Performance** — Running, waiting, TTFT, ITL (inter-token latency) and tokens/iter per service
 - **Expand/Collapse** — Collapsible per-service metrics with animated chevron (compact mode collapses by default)
 - **Last Updated** — Relative "last update" timestamp in the header
 - **Entity Warning** — Orange indicator when an entity is unavailable
@@ -62,7 +62,7 @@ Copy `sensors-ai-server.yaml` and `shell_command-ai-server.yaml` to `/config/` o
 
 ### 3. LLM Metrics Script (Recommended)
 
-The `scripts/llm_metrics.sh` script provides a single JSON sensor for all inference metrics. It **auto-detects** whether the backend is vLLM or ds4-server.
+The `scripts/llm_metrics.sh` script provides a single JSON sensor for all inference metrics. It **auto-detects** whether the backend is vLLM or ds4-server — and adapts accordingly.
 
 **Setup:**
 1. Copy `scripts/llm_metrics.sh` to your AI server (e.g. `/config/scripts/llm_metrics.sh`)
@@ -71,7 +71,7 @@ The `scripts/llm_metrics.sh` script provides a single JSON sensor for all infere
 4. Create a sensor in `sensors-ai-server.yaml`:
    ```yaml
    - platform: command_line
-     name: "vLLM Metrics"
+     name: "LLM Metrics"
      command: "bash /config/scripts/llm_metrics.sh 10002 'your-model-name'"
      json_attributes:
        - running
@@ -151,7 +151,7 @@ options:
 | `services[].color` | string | — | Custom service color (hex) |
 | `services[].status_entity` | string | — | HA entity for status |
 | `services[].model_entity` | string | — | HA entity for current model |
-| `services[].metrics_entity` | string | — | HA entity for vLLM performance (JSON: running, waiting, ttft, itl, tokens, ctx, model, uptime) |
+| `services[].metrics_entity` | string | — | HA entity for inference performance (JSON: running, waiting, ttft, itl, tokens, ctx, model, uptime) |
 | `services[].uptime_entity` | string | — | HA entity for uptime |
 | `services[].start_service` | string | — | HA service to start |
 | `services[].stop_service` | string | — | HA service to stop |
@@ -169,7 +169,7 @@ options:
 | `options.show_uptime` | boolean | `true` | Show uptime |
 | `options.show_model` | boolean | `true` | Show current model |
 | `options.show_actions` | boolean | `true` | Show action buttons |
-| `options.show_performance` | boolean | `true` | Show vLLM performance section |
+| `options.show_performance` | boolean | `true` | Show LLM performance section |
 | `options.show_running` | boolean | `true` | Show running requests |
 | `options.show_waiting` | boolean | `true` | Show waiting queue |
 | `options.show_ttft` | boolean | `true` | Show TTFT |
@@ -201,8 +201,8 @@ DGX Spark uses **Unified Memory Architecture (UMA)** where CPU and GPU share a 1
 | GPU Usage | `nvidia-smi --query-gpu=utilization.gpu` | 15s |
 | GPU Temp | `nvidia-smi --query-gpu=temperature.gpu` | 30s |
 | UMA Memory | `free -m \| awk 'NR==2{printf "%.1f", \$3/\$2*100}'` | 15s |
-| vLLM Status | `docker inspect --format='{{.State.Status}}' vllm` | 30s |
-| vLLM Model | `curl localhost:8000/v1/models \| jq` | 5min |
+| LLM Status | `docker inspect --format='{{.State.Status}}' vllm` | 30s |
+| LLM Model | `curl localhost:8000/v1/models \| jq` | 5min |
 | LLM Metrics | `bash /config/scripts/llm_metrics.sh 10002 'model'` | 15s |
 
 ## License
