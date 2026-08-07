@@ -40,15 +40,15 @@ A custom Home Assistant Lovelace card for managing AI inference servers. Monitor
 Copy your SSH private key to HA so it can reach the AI server:
 
 ```bash
-scp /path/to/ssh_key hassio@HA_IP:/config/ssh_ai_server
-ssh hassio@HA_IP "chmod 600 /config/ssh_ai_server"
+scp /path/to/ssh_key hassio@YOUR-HA-IP:/config/ssh_ai_server
+ssh hassio@YOUR-HA-IP "chmod 600 /config/ssh_ai_server"
 ```
 
 ### 2. Sensors & Commands
 
 Copy `sensors-ai-server.yaml` and `shell_command-ai-server.yaml` to `/config/` on HA, then:
 
-1. **Edit** both files: replace `192.168.1.XX`, `root`, `vllm` with your values
+1. **Edit** both files: replace `USER@AI-SERVER-HOST`, paths, and ports with your values
 2. **Include** in `configuration.yaml`:
    ```yaml
    sensor: !include sensors-ai-server.yaml
@@ -62,7 +62,7 @@ Copy `sensors-ai-server.yaml` and `shell_command-ai-server.yaml` to `/config/` o
 type: custom:llm-server-card
 server:
   name: AI Server
-  ip: 192.168.1.100
+  ip: 192.168.1.XX  # your AI server IP
   metrics:  # Shared server-level metrics (displayed once)
     gpu_entity: sensor.ai_gpu_usage
     memory_entity: sensor.ai_uma_memory_usage

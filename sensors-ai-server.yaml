@@ -8,9 +8,9 @@ sensor:
   - platform: command_line
     name: "AI GPU Usage"
     command: >
-      ssh -i /config/homeassistant.key
+      ssh -i /config/ssh_ai_server
       -o StrictHostKeyChecking=no
-      jonthekiller@192.168.1.100
+      USER@AI-SERVER-HOST
       "nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader"
     scan_interval: 15
     unit_of_measurement: "%"
@@ -20,9 +20,9 @@ sensor:
   - platform: command_line
     name: "AI VRAM Usage"
     command: >
-      ssh -i /config/homeassistant.key
+      ssh -i /config/ssh_ai_server
       -o StrictHostKeyChecking=no
-      jonthekiller@192.168.1.100
+      USER@AI-SERVER-HOST
       "nvidia-smi --query-gpu=memory.used --format=csv,noheader"
     scan_interval: 15
     unit_of_measurement: "MiB"
@@ -32,9 +32,9 @@ sensor:
   - platform: command_line
     name: "AI VRAM Total"
     command: >
-      ssh -i /config/homeassistant.key
+      ssh -i /config/ssh_ai_server
       -o StrictHostKeyChecking=no
-      jonthekiller@192.168.1.100
+      USER@AI-SERVER-HOST
       "nvidia-smi --query-gpu=memory.total --format=csv,noheader"
     scan_interval: 300
     unit_of_measurement: "MiB"
@@ -44,9 +44,9 @@ sensor:
   - platform: command_line
     name: "AI GPU Temperature"
     command: >
-      ssh -i /config/homeassistant.key
+      ssh -i /config/ssh_ai_server
       -o StrictHostKeyChecking=no
-      jonthekiller@192.168.1.100
+      USER@AI-SERVER-HOST
       "nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader"
     scan_interval: 30
     unit_of_measurement: "°C"
@@ -57,8 +57,8 @@ sensor:
   # model = serving model ID from /v1/models (vLLM) or /v1/models (ds4-server)
   # uptime = seconds since process start
   - platform: command_line
-    name: "Spark vLLM Qwen3.6-27B Metrics"
-    command: "bash /config/scripts/vllm_metrics.sh 10002 'Qwen3.6-27B'"
+    name: "vLLM Metrics"
+    command: "bash /config/scripts/vllm_metrics.sh 10002 'your-model-name'"
     json_attributes:
       - running
       - waiting
@@ -72,8 +72,8 @@ sensor:
     value_template: "{{ value_json.running | default(0) }}"
 
   - platform: command_line
-    name: "Spark vLLM Qwen3.6-35B-A3B Metrics"
-    command: "bash /config/scripts/vllm_metrics.sh 10001 'Qwen3.6-35B'"
+    name: "vLLM Metrics 2"
+    command: "bash /config/scripts/vllm_metrics.sh 10001 'your-model-name-2'"
     json_attributes:
       - running
       - waiting
@@ -87,8 +87,8 @@ sensor:
     value_template: "{{ value_json.running | default(0) }}"
 
   - platform: command_line
-    name: "Spark vLLM DeepSeek-v4-Flash Metrics"
-    command: "bash /config/scripts/vllm_metrics.sh 10003 'deepseek-v4-flash'"
+    name: "vLLM Metrics 3"
+    command: "bash /config/scripts/vllm_metrics.sh 10003 'your-model-name-3'"
     json_attributes:
       - running
       - waiting
