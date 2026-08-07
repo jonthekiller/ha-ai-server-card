@@ -52,13 +52,13 @@ sensor:
     unit_of_measurement: "°C"
     value_template: "{{ value.strip() | float }}"
 
-  # ── vLLM Metrics (via vllm_metrics.sh) ────────────────
+  # ── LLM Metrics (via llm_metrics.sh) ──────────────────
   # Outputs JSON: running, waiting, ttft, itl, tokens, ctx, model, uptime
   # model = serving model ID from /v1/models (vLLM) or /v1/models (ds4-server)
   # uptime = seconds since process start
   - platform: command_line
     name: "vLLM Metrics"
-    command: "bash /config/scripts/vllm_metrics.sh 10002 'your-model-name'"
+    command: "bash /config/scripts/llm_metrics.sh 10002 'your-model-name'"
     json_attributes:
       - running
       - waiting
@@ -73,7 +73,7 @@ sensor:
 
   - platform: command_line
     name: "vLLM Metrics 2"
-    command: "bash /config/scripts/vllm_metrics.sh 10001 'your-model-name-2'"
+    command: "bash /config/scripts/llm_metrics.sh 10001 'your-model-name-2'"
     json_attributes:
       - running
       - waiting
@@ -88,7 +88,7 @@ sensor:
 
   - platform: command_line
     name: "vLLM Metrics 3"
-    command: "bash /config/scripts/vllm_metrics.sh 10003 'your-model-name-3'"
+    command: "bash /config/scripts/llm_metrics.sh 10003 'your-model-name-3'"
     json_attributes:
       - running
       - waiting

@@ -18,13 +18,13 @@
 PORT=$1
 MODEL=${2//\'/}   # retire les quotes simples : HA passe 'Qwen3.6-27B'
 
-RAW=$(ssh -i /config/homeassistant.key -o StrictHostKeyChecking=no jonthekiller@192.168.1.100 \
+RAW=$(ssh -i /config/ssh_ai_server -o StrictHostKeyChecking=no USER@AI-SERVER-HOST \
   "curl -s --max-time 5 localhost:${PORT}/metrics")
 
 # ── vLLM ──────────────────────────────────────────────────
 if echo "$RAW" | grep -q 'num_requests_running\|^vllm:'; then
   # Get model from /v1/models endpoint
-  SVC_MODEL=$(ssh -i /config/homeassistant.key -o StrictHostKeyChecking=no jonthekiller@192.168.1.100 \
+  SVC_MODEL=$(ssh -i /config/ssh_ai_server -o StrictHostKeyChecking=no USER@AI-SERVER-HOST \
     "curl -s --max-time 5 localhost:${PORT}/v1/models" 2>/dev/null | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
 
   # Get process_start_time from metrics to derive uptime
@@ -60,7 +60,7 @@ fi
 
 # ── ds4-server ────────────────────────────────────────────
 # Get model from /v1/models endpoint
-DModel=$(ssh -i /config/homeassistant.key -o StrictHostKeyChecking=no jonthekiller@192.168.1.100 \
+DModel=$(ssh -i /config/ssh_ai_server -o StrictHostKeyChecking=no USER@AI-SERVER-HOST \
   "curl -s --max-time 5 localhost:${PORT}/v1/models" 2>/dev/null | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
 
 # Get uptime from process_start_time or ps aux

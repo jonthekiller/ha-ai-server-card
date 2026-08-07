@@ -60,18 +60,19 @@ Copy `sensors-ai-server.yaml` and `shell_command-ai-server.yaml` to `/config/` o
    ```
 3. **Restart** Home Assistant
 
-### 3. vLLM Metrics Script (Recommended)
+### 3. LLM Metrics Script (Recommended)
 
-The `scripts/vllm_metrics.sh` script provides a single JSON sensor for all vLLM performance metrics. It **auto-detects** whether the backend is vLLM or ds4-server.
+The `scripts/llm_metrics.sh` script provides a single JSON sensor for all inference metrics. It **auto-detects** whether the backend is vLLM or ds4-server.
 
 **Setup:**
-1. Copy `scripts/vllm_metrics.sh` to your AI server (e.g. `/config/scripts/vllm_metrics.sh`)
-2. Make executable: `chmod +x /config/scripts/vllm_metrics.sh`
-3. Create a sensor in `sensors-ai-server.yaml`:
+1. Copy `scripts/llm_metrics.sh` to your AI server (e.g. `/config/scripts/llm_metrics.sh`)
+2. **Edit the script**: replace `USER@AI-SERVER-HOST` and `/config/ssh_ai_server` with your actual SSH credentials
+3. Make executable: `chmod +x /config/scripts/llm_metrics.sh`
+4. Create a sensor in `sensors-ai-server.yaml`:
    ```yaml
    - platform: command_line
      name: "vLLM Metrics"
-     command: "bash /config/scripts/vllm_metrics.sh 10002 'your-model-name'"
+     command: "bash /config/scripts/llm_metrics.sh 10002 'your-model-name'"
      json_attributes:
        - running
        - waiting
@@ -85,7 +86,7 @@ The `scripts/vllm_metrics.sh` script provides a single JSON sensor for all vLLM 
      value_template: "{{ value_json.running | default(0) }}"
    ```
 
-**Usage:** `vllm_metrics.sh PORT [MODEL]`
+**Usage:** `llm_metrics.sh PORT [MODEL]`
 - `PORT` — metrics endpoint port (e.g. `10002`)
 - `MODEL` — model name for vLLM filtering (ignored for ds4-server)
 
@@ -121,7 +122,7 @@ services:
     uptime_entity: sensor.service_1_uptime
     gpu_entity: sensor.service_1_gpu
     temperature_entity: sensor.service_1_temp
-    metrics_entity: sensor.vllm_metrics_1
+    metrics_entity: sensor.llm_metrics_1
     start_service: shell_command.service_1_start
     stop_service: shell_command.service_1_stop
     restart_service: shell_command.service_1_restart
@@ -206,7 +207,7 @@ DGX Spark uses **Unified Memory Architecture (UMA)** where CPU and GPU share a 1
 | UMA Memory | `free -m \| awk 'NR==2{printf "%.1f", \$3/\$2*100}'` | 15s |
 | vLLM Status | `docker inspect --format='{{.State.Status}}' vllm` | 30s |
 | vLLM Model | `curl localhost:8000/v1/models \| jq` | 5min |
-| vLLM Metrics | `bash /config/scripts/vllm_metrics.sh 10002 'model'` | 15s |
+| LLM Metrics | `bash /config/scripts/llm_metrics.sh 10002 'model'` | 15s |
 
 ## License
 
