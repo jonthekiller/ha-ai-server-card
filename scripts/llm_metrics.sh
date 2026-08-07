@@ -1,22 +1,21 @@
 #!/bin/bash
-# vllm_metrics.sh
 #
-# Retourne les metriques du backend AI (vLLM ou ds4-server) au format NEUTRE HA :
+# Returns AI backend metrics (vLLM or ds4-server) in HA-compatible JSON:
 #   {"running":N,"waiting":N,"ttft":N,"itl":N,"tokens":N,"model":"...","uptime":...}
 #
-# Detection AUTOMATIQUE du backend sur le port donne:
-#   - vLLM      (ports 10001/10002) : metriques vllm:* / num_requests_*, filtrage par model_name
-#   - ds4-server (port 10003)       : metriques ds4_*, pas de filtrage par modele (global)
+# Auto-detects backend on the given port:
+#   - vLLM       (ports 10001/10002): vllm:* / num_requests_* metrics, filtered by model_name
+#   - ds4-server (port 10003):        ds4_* metrics, no per-model filtering (global)
 #
-# Mapping ds4-server -> schema neutre :
-#   running  = ds4_requests_inflight            (requetes en vol)
-#   waiting  = 0                                (pas de metrique de file d'attente)
-#   ttft     = 0                                (pas d'histogramme TTFT expose)
-#   itl      = 1000 / ds4_decode_tok_s          (ms par token, derive du debit decode)
-#   tokens   = ds4_tok_per_step                 (tokens par step == Tok/Iter)
+# ds4-server mapping to neutral schema:
+#   running  = ds4_requests_inflight            (requests in flight)
+#   waiting  = 0                                (no queue metric available)
+#   ttft     = 0                                (no TTFT histogram exposed)
+#   itl      = 1000 / ds4_decode_tok_s          (ms per token, derived from decode rate)
+#   tokens   = ds4_tok_per_step                 (tokens per step == Tok/Iter)
 
 PORT=$1
-MODEL=${2//\'/}   # retire les quotes simples : HA passe 'Qwen3.6-27B'
+MODEL=${2//\'/}   # strip quotes: HA passes 'Qwen3.6-27B'
 
 RAW=$(ssh -i /config/ssh_ai_server -o StrictHostKeyChecking=no USER@AI-SERVER-HOST \
   "curl -s --max-time 5 localhost:${PORT}/metrics")
