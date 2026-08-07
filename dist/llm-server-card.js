@@ -1603,7 +1603,6 @@ let LlmServerCardEditor = class extends HTMLElement {
   static getStubConfig() {
     return {
       type: `custom:${EDITOR_NAME}`,
-      title: "AI Server",
       server: defaultServer(),
       services: [defaultService(1)],
       options: defaultOptions()
@@ -1633,10 +1632,6 @@ let LlmServerCardEditor = class extends HTMLElement {
     this._config.services = services;
     this._fireConfigChanged();
   }
-  _setTitle(value) {
-    this._config.title = value;
-    this._fireConfigChanged();
-  }
   /* ── Rendering ───────────────────────────────── */
   _render() {
     const container = this._container;
@@ -1647,7 +1642,6 @@ let LlmServerCardEditor = class extends HTMLElement {
       return;
     }
     container.innerHTML = "";
-    container.appendChild(this._makeField("title", c2.title, (v2) => this._setTitle(v2)));
     container.appendChild(this._section("Server"));
     const server = c2.server || defaultServer();
     container.appendChild(
@@ -1679,11 +1673,7 @@ let LlmServerCardEditor = class extends HTMLElement {
       ["temperature_entity", "Temperature entity"]
     ].forEach(([key, lbl]) => {
       mDiv.appendChild(
-        this._makeField(
-          lbl,
-          String(metrics[key] ?? ""),
-          (v2) => this._setServerMetric(key, v2)
-        )
+        this._entityField(lbl, String(metrics[key] ?? ""), (v2) => this._setServerMetric(key, v2), ["sensor"])
       );
     });
     container.appendChild(mDiv);
@@ -1903,15 +1893,12 @@ let LlmServerCardEditor = class extends HTMLElement {
   /* ── Tab: Basic ───────────────────────────── */
   _tabBasic(service, idx) {
     const container = document.createElement("div");
-    const fields = [
-      ["container", "Container name"],
-      ["status_entity", "Status entity (required)"]
-    ];
-    fields.forEach(([key, label]) => {
-      container.appendChild(
-        this._makeField(label, service[key] ?? "", (v2) => this._setService(idx, key, v2))
-      );
-    });
+    container.appendChild(
+      this._makeField("Container name", service.container ?? "", (v2) => this._setService(idx, "container", v2))
+    );
+    container.appendChild(
+      this._entityField("Status entity (required)", service.status_entity ?? "", (v2) => this._setService(idx, "status_entity", v2), ["sensor", "binary_sensor"])
+    );
     const styleLabel = document.createElement("div");
     styleLabel.className = "label";
     styleLabel.style.cssText = "margin-top:12px;margin-bottom:6px;";
@@ -1950,11 +1937,7 @@ let LlmServerCardEditor = class extends HTMLElement {
     const perfGrid = document.createElement("div");
     perfGrid.className = "entity-grid";
     perfGrid.appendChild(
-      this._makeField(
-        "vLLM metrics entity",
-        service.metrics_entity ?? "",
-        (v2) => this._setService(idx, "metrics_entity", v2)
-      )
+      this._entityField("vLLM metrics entity", service.metrics_entity ?? "", (v2) => this._setService(idx, "metrics_entity", v2), ["sensor"])
     );
     container.appendChild(perfGrid);
     const infoLabel = document.createElement("div");
@@ -1964,15 +1947,15 @@ let LlmServerCardEditor = class extends HTMLElement {
     container.appendChild(infoLabel);
     const infoGrid = document.createElement("div");
     infoGrid.className = "entity-grid";
+    container.appendChild(infoGrid);
     [
       ["model_entity", "Model entity"],
       ["uptime_entity", "Uptime entity"]
     ].forEach(([key, lbl]) => {
       infoGrid.appendChild(
-        this._makeField(lbl, service[key] ?? "", (v2) => this._setService(idx, key, v2))
+        this._entityField(lbl, service[key] ?? "", (v2) => this._setService(idx, key, v2), ["sensor"])
       );
     });
-    container.appendChild(infoGrid);
     return container;
   }
   /* ── Tab: Actions ─────────────────────────── */
@@ -2045,6 +2028,22 @@ let LlmServerCardEditor = class extends HTMLElement {
     input.addEventListener("change", () => onChange(input.value));
     field.appendChild(labelEl);
     field.appendChild(input);
+    return field;
+  }
+  _entityField(label, value, onChange, filterEntityTypes) {
+    const field = document.createElement("div");
+    field.className = "field";
+    const picker = document.createElement("ha-entity-picker");
+    picker.hass = this.hass;
+    picker.value = value;
+    picker.label = label;
+    picker.setAttribute("fullwidth", "");
+    if (filterEntityTypes) picker.filterEntityTypes = filterEntityTypes;
+    picker.addEventListener("change", (e2) => {
+      const item = e2.detail?.value;
+      onChange(Array.isArray(item) ? item[0] || "" : item || "");
+    });
+    field.appendChild(picker);
     return field;
   }
   _makeSelect(label, values, labels, current, onChange) {

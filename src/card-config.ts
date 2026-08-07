@@ -69,7 +69,6 @@ export interface DisplayOptions {
  */
 export interface LlmServerCardConfig {
   type: string;
-  title?: string;
   server: ServerConfig;
   services: ServiceConfig[];
   options?: DisplayOptions;
