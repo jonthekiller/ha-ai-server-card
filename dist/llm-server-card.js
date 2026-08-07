@@ -1965,7 +1965,6 @@ let LlmServerCardEditor = class extends HTMLElement {
     container.appendChild(hint);
     const grid = document.createElement("div");
     grid.className = "entity-grid";
-    const servicesList = this._serviceOptions();
     [
       ["start_service", "Start"],
       ["stop_service", "Stop"],
@@ -1973,7 +1972,7 @@ let LlmServerCardEditor = class extends HTMLElement {
       ["logs_service", "Logs"]
     ].forEach(([key, label]) => {
       grid.appendChild(
-        this._serviceField(label, service[key] ?? "", servicesList, (v2) => this._setService(idx, key, v2))
+        this._serviceField(label, service[key] ?? "", key, (v2) => this._setService(idx, key, v2))
       );
     });
     container.appendChild(grid);
@@ -2063,28 +2062,32 @@ let LlmServerCardEditor = class extends HTMLElement {
     field.appendChild(select);
     return field;
   }
-  _serviceOptions() {
+  _serviceOptions(action) {
     if (!this.hass?.services) return [];
     const out = [];
     const domains = Object.keys(this.hass.services);
+    const keyword = action.split("_")[0];
     for (const domain of domains) {
       const methods = Object.keys(this.hass.services[domain]);
       for (const method of methods) {
-        out.push(`${domain}.${method}`);
+        if (method.includes(keyword) || domain === keyword) {
+          out.push(`${domain}.${method}`);
+        }
       }
     }
     return out.sort();
   }
-  _serviceField(label, value, options, onChange) {
+  _serviceField(label, value, action, onChange) {
     const field = document.createElement("div");
-    field.className = "field";
+    field.className = "field service-field";
     const haCombo = customElements.get("ha-combo-box");
     if (haCombo) {
       const combo = document.createElement("ha-combo-box");
       combo.label = label;
       combo.setAttribute("fullwidth", "");
       combo.filter = value;
-      combo.items = options;
+      combo.value = value ? [value] : [];
+      combo.items = this._serviceOptions(action);
       combo.addEventListener("change", () => {
         const val = Array.isArray(combo.value) ? combo.value[0] : combo.value ?? "";
         onChange(String(val || ""));
@@ -2231,6 +2234,11 @@ let LlmServerCardEditor = class extends HTMLElement {
       .help-box strong { color: var(--primary-text-color, #000); }
       .entity-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
       ha-entity-picker { min-width: 0; }
+      .service-field { margin-bottom: 4px; }
+      .service-field ha-combo-box {
+        --mdc-typography-overline-font-size: 0.65rem;
+        height: 35px;
+      }
     `;
   }
 };

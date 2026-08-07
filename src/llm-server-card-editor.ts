@@ -570,7 +570,6 @@ export class LlmServerCardEditor extends HTMLElement {
 
     const grid = document.createElement('div');
     grid.className = 'entity-grid';
-    const servicesList = this._serviceOptions();
     [
       ['start_service', 'Start'],
       ['stop_service', 'Stop'],
@@ -578,7 +577,7 @@ export class LlmServerCardEditor extends HTMLElement {
       ['logs_service', 'Logs'],
     ].forEach(([key, label]) => {
       grid.appendChild(
-        this._serviceField(label, (service as any)[key] ?? '', servicesList, (v) => this._setService(idx, key, v)),
+        this._serviceField(label, (service as any)[key] ?? '', key, (v) => this._setService(idx, key, v)),
       );
     });
     container.appendChild(grid);
@@ -704,14 +703,17 @@ export class LlmServerCardEditor extends HTMLElement {
     return field;
   }
 
-  private _serviceOptions(): string[] {
+  private _serviceOptions(action: string): string[] {
     if (!this.hass?.services) return [];
     const out: string[] = [];
     const domains = Object.keys(this.hass.services);
+    const keyword = action.split('_')[0]; // 'start', 'stop', 'restart', 'logs'
     for (const domain of domains) {
       const methods = Object.keys(this.hass.services[domain]);
       for (const method of methods) {
-        out.push(`${domain}.${method}`);
+        if (method.includes(keyword) || domain === keyword) {
+          out.push(`${domain}.${method}`);
+        }
       }
     }
     return out.sort();
@@ -720,18 +722,19 @@ export class LlmServerCardEditor extends HTMLElement {
   private _serviceField(
     label: string,
     value: string,
-    options: string[],
+    action: string,
     onChange: (val: string) => void,
   ): HTMLDivElement {
     const field = document.createElement('div');
-    field.className = 'field';
+    field.className = 'field service-field';
     const haCombo = customElements.get('ha-combo-box');
     if (haCombo) {
       const combo = document.createElement('ha-combo-box') as any;
       combo.label = label;
       combo.setAttribute('fullwidth', '');
       combo.filter = value;
-      combo.items = options;
+      combo.value = value ? [value] : [];
+      combo.items = this._serviceOptions(action);
       combo.addEventListener('change', () => {
         const val = Array.isArray(combo.value) ? combo.value[0] : (combo.value ?? '');
         onChange(String(val || ''));
@@ -893,6 +896,11 @@ export class LlmServerCardEditor extends HTMLElement {
       .help-box strong { color: var(--primary-text-color, #000); }
       .entity-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
       ha-entity-picker { min-width: 0; }
+      .service-field { margin-bottom: 4px; }
+      .service-field ha-combo-box {
+        --mdc-typography-overline-font-size: 0.65rem;
+        height: 35px;
+      }
     `;
   }
 }
