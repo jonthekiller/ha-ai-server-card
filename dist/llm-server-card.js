@@ -1650,25 +1650,41 @@ let LlmServerCardEditor = class extends HTMLElement {
     container.appendChild(this._makeField("title", c2.title, (v2) => this._setTitle(v2)));
     container.appendChild(this._section("Server"));
     const server = c2.server || defaultServer();
-    container.appendChild(this._makeField("Server name", server.name ?? "", (v2) => this._setServer("name", v2)));
-    container.appendChild(this._makeField("Server IP (optional)", server.ip ?? "", (v2) => this._setServer("ip", v2)));
-    container.appendChild(this._makeSelect(
-      "Connection type",
-      ["shell_command", "ssh_addon", "docker_api"],
-      ["Shell Command", "SSH Addon", "Docker API"],
-      server.connection_type ?? "shell_command",
-      (val) => this._setServer("connection_type", val)
-    ));
+    container.appendChild(
+      this._makeField("Server name", server.name ?? "", (v2) => this._setServer("name", v2))
+    );
+    container.appendChild(
+      this._makeField(
+        "Server IP (optional)",
+        server.ip ?? "",
+        (v2) => this._setServer("ip", v2)
+      )
+    );
+    container.appendChild(
+      this._makeSelect(
+        "Connection type",
+        ["shell_command", "ssh_addon", "docker_api"],
+        ["Shell Command", "SSH Addon", "Docker API"],
+        server.connection_type ?? "shell_command",
+        (val) => this._setServer("connection_type", val)
+      )
+    );
     const metrics = server.metrics || {};
     container.appendChild(this._section("Server Metrics (shared across services)", true));
     const mDiv = document.createElement("div");
     mDiv.className = "entity-grid";
-    [["gpu_entity", "GPU entity"], ["memory_entity", "Memory entity"], ["temperature_entity", "Temperature entity"]].forEach(([key, lbl]) => {
-      mDiv.appendChild(this._makeField(
-        lbl,
-        String(metrics[key] ?? ""),
-        (v2) => this._setServerMetric(key, v2)
-      ));
+    [
+      ["gpu_entity", "GPU entity"],
+      ["memory_entity", "Memory entity"],
+      ["temperature_entity", "Temperature entity"]
+    ].forEach(([key, lbl]) => {
+      mDiv.appendChild(
+        this._makeField(
+          lbl,
+          String(metrics[key] ?? ""),
+          (v2) => this._setServerMetric(key, v2)
+        )
+      );
     });
     container.appendChild(mDiv);
     container.appendChild(this._section("Services"));
@@ -1679,23 +1695,38 @@ let LlmServerCardEditor = class extends HTMLElement {
     container.appendChild(this._addServiceBtn());
     const opts = c2.options || defaultOptions();
     container.appendChild(this._section("Display Options"));
-    container.appendChild(this._makeField(
-      "Refresh interval (s)",
-      String(opts.refresh_interval ?? 30),
-      (v2) => this._setOption("refresh_interval", Number(v2) > 0 ? Number(v2) : 30)
-    ));
+    container.appendChild(
+      this._makeField(
+        "Refresh interval (s)",
+        String(opts.refresh_interval ?? 30),
+        (v2) => this._setOption("refresh_interval", Number(v2) > 0 ? Number(v2) : 30)
+      )
+    );
     container.appendChild(this._section("Server Metrics"));
     const smDiv = document.createElement("div");
     smDiv.className = "grid";
-    [["show_server_metrics", "GPU / RAM / Temp"], ["show_gpu", "GPU"], ["show_ram", "RAM"], ["show_temp", "Temperature"]].forEach(([key, label]) => {
-      smDiv.appendChild(this._makeToggle(key, label, opts[key], (v2) => this._setOption(key, v2)));
+    [
+      ["show_server_metrics", "GPU / RAM / Temp"],
+      ["show_gpu", "GPU"],
+      ["show_ram", "RAM"],
+      ["show_temp", "Temperature"]
+    ].forEach(([key, label]) => {
+      smDiv.appendChild(
+        this._makeToggle(key, label, opts[key], (v2) => this._setOption(key, v2))
+      );
     });
     container.appendChild(smDiv);
     container.appendChild(this._section("Service Display"));
     const sdDiv = document.createElement("div");
     sdDiv.className = "grid";
-    [["show_model", "Model"], ["show_uptime", "Uptime"], ["show_actions", "Actions"]].forEach(([key, label]) => {
-      sdDiv.appendChild(this._makeToggle(key, label, opts[key], (v2) => this._setOption(key, v2)));
+    [
+      ["show_model", "Model"],
+      ["show_uptime", "Uptime"],
+      ["show_actions", "Actions"]
+    ].forEach(([key, label]) => {
+      sdDiv.appendChild(
+        this._makeToggle(key, label, opts[key], (v2) => this._setOption(key, v2))
+      );
     });
     container.appendChild(sdDiv);
     container.appendChild(this._section("Performance Metrics"));
@@ -1709,7 +1740,9 @@ let LlmServerCardEditor = class extends HTMLElement {
       ["show_itl", "ITL"],
       ["show_tok_iter", "Gen tok/s"]
     ].forEach(([key, label]) => {
-      pfDiv.appendChild(this._makeToggle(key, label, opts[key], (v2) => this._setOption(key, v2)));
+      pfDiv.appendChild(
+        this._makeToggle(key, label, opts[key], (v2) => this._setOption(key, v2))
+      );
     });
     container.appendChild(pfDiv);
     container.appendChild(this._helpBox());
@@ -1788,9 +1821,31 @@ let LlmServerCardEditor = class extends HTMLElement {
     if (!span.parentElement) return;
     const parent = span.parentElement;
     parent.removeChild(span);
+    const useHa = customElements.get("ha-textfield");
+    if (useHa) {
+      const tf = document.createElement("ha-textfield");
+      tf.value = service.name || "";
+      tf.setAttribute("fullwidth", "");
+      tf.autofocus = true;
+      const finish2 = () => {
+        this._setService(idx, "name", tf.value.trim() || `Service ${idx + 1}`);
+        this._render();
+      };
+      tf.addEventListener("change", finish2);
+      tf.addEventListener("keydown", (e2) => {
+        if (e2.key === "Enter") tf.blur();
+        if (e2.key === "Escape") {
+          tf.value = service.name || "";
+          tf.blur();
+        }
+      });
+      parent.appendChild(tf);
+      requestAnimationFrame(() => tf.focus());
+      return;
+    }
     const input = document.createElement("input");
     input.value = service.name || "";
-    input.style.width = "100%";
+    input.className = "inline-edit";
     const finish = () => {
       this._setService(idx, "name", input.value.trim() || `Service ${idx + 1}`);
       this._render();
@@ -1829,7 +1884,11 @@ let LlmServerCardEditor = class extends HTMLElement {
   _tabs(index, active) {
     const tabContainer = document.createElement("div");
     tabContainer.className = "tabs";
-    [["basic", "Basic"], ["entities", "Entities"], ["actions", "Actions"]].forEach(([key, label]) => {
+    [
+      ["basic", "Basic"],
+      ["entities", "Entities"],
+      ["actions", "Actions"]
+    ].forEach(([key, label]) => {
       const tab = document.createElement("div");
       tab.className = "tab" + (active === key ? " active" : "");
       tab.textContent = label;
@@ -1849,11 +1908,9 @@ let LlmServerCardEditor = class extends HTMLElement {
       ["status_entity", "Status entity (required)"]
     ];
     fields.forEach(([key, label]) => {
-      container.appendChild(this._makeField(
-        label,
-        service[key] ?? "",
-        (v2) => this._setService(idx, key, v2)
-      ));
+      container.appendChild(
+        this._makeField(label, service[key] ?? "", (v2) => this._setService(idx, key, v2))
+      );
     });
     const styleLabel = document.createElement("div");
     styleLabel.className = "label";
@@ -1862,12 +1919,17 @@ let LlmServerCardEditor = class extends HTMLElement {
     container.appendChild(styleLabel);
     const styleGrid = document.createElement("div");
     styleGrid.className = "entity-grid";
-    [["icon", "Icon (MDI)"], ["color", "Color (CSS)"]].forEach(([key, label]) => {
-      styleGrid.appendChild(this._makeField(
-        label,
-        service[key] ?? (key === "icon" ? "mdi:server" : "#529cf6"),
-        (v2) => this._setService(idx, key, v2)
-      ));
+    [
+      ["icon", "Icon (MDI)"],
+      ["color", "Color (CSS)"]
+    ].forEach(([key, label]) => {
+      styleGrid.appendChild(
+        this._makeField(
+          label,
+          service[key] ?? (key === "icon" ? "mdi:server" : "#529cf6"),
+          (v2) => this._setService(idx, key, v2)
+        )
+      );
     });
     container.appendChild(styleGrid);
     return container;
@@ -1887,11 +1949,13 @@ let LlmServerCardEditor = class extends HTMLElement {
     container.appendChild(perfLabel);
     const perfGrid = document.createElement("div");
     perfGrid.className = "entity-grid";
-    perfGrid.appendChild(this._makeField(
-      "vLLM metrics entity",
-      service.metrics_entity ?? "",
-      (v2) => this._setService(idx, "metrics_entity", v2)
-    ));
+    perfGrid.appendChild(
+      this._makeField(
+        "vLLM metrics entity",
+        service.metrics_entity ?? "",
+        (v2) => this._setService(idx, "metrics_entity", v2)
+      )
+    );
     container.appendChild(perfGrid);
     const infoLabel = document.createElement("div");
     infoLabel.className = "label";
@@ -1900,12 +1964,13 @@ let LlmServerCardEditor = class extends HTMLElement {
     container.appendChild(infoLabel);
     const infoGrid = document.createElement("div");
     infoGrid.className = "entity-grid";
-    [["model_entity", "Model entity"], ["uptime_entity", "Uptime entity"]].forEach(([key, lbl]) => {
-      infoGrid.appendChild(this._makeField(
-        lbl,
-        service[key] ?? "",
-        (v2) => this._setService(idx, key, v2)
-      ));
+    [
+      ["model_entity", "Model entity"],
+      ["uptime_entity", "Uptime entity"]
+    ].forEach(([key, lbl]) => {
+      infoGrid.appendChild(
+        this._makeField(lbl, service[key] ?? "", (v2) => this._setService(idx, key, v2))
+      );
     });
     container.appendChild(infoGrid);
     return container;
@@ -1920,12 +1985,15 @@ let LlmServerCardEditor = class extends HTMLElement {
     container.appendChild(hint);
     const grid = document.createElement("div");
     grid.className = "entity-grid";
-    [["start_service", "Start"], ["stop_service", "Stop"], ["restart_service", "Restart"], ["logs_service", "Logs"]].forEach(([key, label]) => {
-      grid.appendChild(this._makeField(
-        label,
-        service[key] ?? "",
-        (v2) => this._setService(idx, key, v2)
-      ));
+    [
+      ["start_service", "Start"],
+      ["stop_service", "Stop"],
+      ["restart_service", "Restart"],
+      ["logs_service", "Logs"]
+    ].forEach(([key, label]) => {
+      grid.appendChild(
+        this._makeField(label, service[key] ?? "", (v2) => this._setService(idx, key, v2))
+      );
     });
     container.appendChild(grid);
     return container;
@@ -1962,7 +2030,6 @@ let LlmServerCardEditor = class extends HTMLElement {
         tf.type = "number";
         tf.setAttribute("min", "1");
       }
-      tf.addEventListener("valuechanged", () => onChange(String(tf.value ?? "")));
       tf.addEventListener("change", () => onChange(String(tf.value ?? "")));
       field.appendChild(tf);
       return field;
@@ -1972,6 +2039,7 @@ let LlmServerCardEditor = class extends HTMLElement {
     labelEl.textContent = label;
     const input = document.createElement("input");
     input.type = type;
+    input.className = "input-fallback";
     input.placeholder = label;
     input.value = value;
     input.addEventListener("change", () => onChange(input.value));
@@ -1986,24 +2054,7 @@ let LlmServerCardEditor = class extends HTMLElement {
     labelEl.className = "label";
     labelEl.textContent = label;
     const select = document.createElement("select");
-    select.style.width = "100%";
-    select.style.padding = "8px 12px";
-    select.style.borderRadius = "8px";
-    select.style.border = "1px solid color-mix(in srgb, var(--primary-text-color, #000) 20%, transparent)";
-    select.style.background = "var(--card-background-color, #fff)";
-    select.style.color = "var(--primary-text-color, #000)";
-    select.style.fontSize = "0.9rem";
-    select.style.fontFamily = "inherit";
-    select.style.cursor = "pointer";
-    select.style.outline = "none";
-    select.style.appearance = "none";
-    select.style.webkitAppearance = "none";
-    select.style.backgroundImage = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23529cf6' stroke-width='2' fill='none'/%3E%3C/svg%3E")`;
-    select.style.backgroundRepeat = "no-repeat";
-    select.style.backgroundPosition = "right 12px center";
-    select.style.paddingRight = "32px";
-    select.addEventListener("focus", () => select.style.borderColor = "var(--primary-color, #529cf6)");
-    select.addEventListener("blur", () => select.style.borderColor = "color-mix(in srgb, var(--primary-text-color, #000) 20%, transparent)");
+    select.className = "select-fallback";
     values.forEach((val, i3) => {
       const opt = document.createElement("option");
       opt.value = val;
@@ -2074,9 +2125,34 @@ let LlmServerCardEditor = class extends HTMLElement {
       .section:first-child { margin-top: 0; }
       .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
       .label {
-        font-size: 0.7rem; color: var(--secondary-text-color, #888); font-weight: 500;
-        text-transform: uppercase; letter-spacing: 0.04em; margin-left: 4px;
+        font-size: 0.8rem; color: var(--secondary-text-color, #757575); font-weight: 500;
+        margin-left: 4px;
       }
+      .input-fallback,
+      .inline-edit {
+        padding: 8px 12px; border-radius: 8px;
+        border: 1px solid color-mix(in srgb, var(--primary-text-color, #000) 15%, transparent);
+        background: var(--card-background-color, #fff);
+        color: var(--primary-text-color, #000);
+        font-size: 0.9rem; font-family: inherit; outline: none;
+        transition: border-color 0.15s;
+      }
+      .input-fallback:focus,
+      .inline-edit:focus {
+        border-color: var(--primary-color, #529cf6);
+      }
+      .select-fallback {
+        width: 100%; padding: 8px 32px 8px 12px; border-radius: 8px;
+        border: 1px solid color-mix(in srgb, var(--primary-text-color, #000) 15%, transparent);
+        background: var(--card-background-color, #fff);
+        color: var(--primary-text-color, #000);
+        font-size: 0.9rem; font-family: inherit; cursor: pointer; outline: none;
+        appearance: none; -webkit-appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23529cf6' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+        background-repeat: no-repeat; background-position: right 12px center;
+        transition: border-color 0.15s;
+      }
+      .select-fallback:focus { border-color: var(--primary-color, #529cf6); }
       .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; margin-bottom: 8px; }
       .tog-label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
       ha-switch.tog-switch { --switch-unchecked-button-color: var(--primary-color, #529cf6); }
