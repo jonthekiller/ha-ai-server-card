@@ -1387,7 +1387,7 @@ const cardStyles = i$4`
 const CARD_NAME = "llm-server-card";
 const EDITOR_NAME = "llm-server-card-editor";
 const DEFAULT_REFRESH_INTERVAL = 30;
-const CARD_VERSION = "2026-08-07-13:10:32";
+const CARD_VERSION = "2026-08-07-13:16:32";
 function getMetricColorClass(value) {
   if (value >= 90) return "critical";
   if (value >= 75) return "warning";
