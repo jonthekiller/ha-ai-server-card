@@ -228,7 +228,7 @@ export class LlmServerCardEditor extends HTMLElement {
 
     hostActions.forEach((act, ai) => {
       const row = document.createElement('div');
-      row.style.cssText = 'display: flex; gap: 6px; align-items: center; margin-bottom: 8px;';
+      row.style.cssText = 'display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px;';
 
       const iname = document.createElement('input');
       iname.value = act.name ?? '';
@@ -236,11 +236,13 @@ export class LlmServerCardEditor extends HTMLElement {
       iname.className = 'input-fallback';
       iname.style.flex = '1';
 
-      const ico = document.createElement('input');
-      ico.value = act.icon || '';
-      ico.placeholder = 'mdi:...';
-      ico.className = 'input-fallback';
-      ico.style.flex = '1';
+      const cbo = document.createElement('ha-combo-box') as any;
+      cbo.hass = this.hass;
+      cbo.label = 'Icon';
+      cbo.value = act.icon ? [act.icon] : [];
+      cbo.filter = act.icon ?? '';
+      cbo.items = ['mdi:archive','mdi:bell','mdi:briefcase-check','mdi:brain','mdi:broom','mdi:camera','mdi:calendar','mdi:check-bold','mdi:circle-slice-1','mdi:clock','mdi:close','mdi:cloud','mdi:console','mdi:cpu-32-bit','mdi:crosshair','mdi:database','mdi:delete','mdi:delete-scan','mdi:desk','mdi:disk-alert','mdi:engine','mdi:eye','mdi:file','mdi:flag','mdi:history','mdi:home','mdi:home-assistant','mdi:information','mdi:lightbulb','mdi:location','mdi:lock','mdi:map','mdi:magnify','mdi:memory','mdi:message','mdi:monitor','mdi:note','mdi:numeric-1-box','mdi:numeric-2-box','mdi:numeric-3-box','mdi:nginx','mdi:network','mdi:play','mdi:playloop','mdi:power','mdi:refresh','mdi:restart','mdi:robot-happy','mdi:server','mdi:settings','mdi:shield-alert','mdi:shield-check','mdi:star','mdi:stop','mdi:sync','mdi:terminal','mdi:timer','mdi:transit','mdi:upload','mdi:video','mdi:volume-high','mdi:weather-windy-variant','mdi:wrench'];
+      cbo.addEventListener('change', (_e: any) => sync());
 
       const isvc = document.createElement('input');
       isvc.value = act.service ?? '';
@@ -260,14 +262,13 @@ export class LlmServerCardEditor extends HTMLElement {
 
       const sync = () => {
         const updated = [...hostActions];
-        updated[ai] = { name: iname.value, service: isvc.value, icon: ico.value || undefined };
+        updated[ai] = { name: iname.value, service: isvc.value, icon: (cbo as any).value?.[0] || undefined };
         this._setServer('customActions', updated);
       };
       iname.addEventListener('change', sync);
       isvc.addEventListener('change', sync);
-      ico.addEventListener('change', sync);
       row.appendChild(iname);
-      row.appendChild(ico);
+      row.appendChild(cbo);
       row.appendChild(isvc);
       row.appendChild(bdel);
       container.appendChild(row);

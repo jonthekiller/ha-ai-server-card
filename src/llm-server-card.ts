@@ -129,8 +129,8 @@ export class LlmServerCard extends LitElement {
   private _renderServerActions(server: ServerConfig) {
     if (!server.customActions?.length) return html``;
     return html`
-      <div style="display: flex; align-items: center; gap: 8px; padding: 12px 16px 8px; border-bottom: 1px solid var(--divider-color, rgba(0,0,0,0.12));">
-        <span style="font-size:0.7rem; color: var(--secondary-text-color, #757575); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em;">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px 8px; border-bottom: 1px solid var(--divider-color, rgba(0,0,0,0.12));">
+        <span style="font-size:0.7rem; color: var(--secondary-text-color, #757575); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; flex-shrink: 0;">
           ${this._messages.action.custom}
         </span>
         ${server.customActions.map((action) =>

@@ -1387,7 +1387,7 @@ const cardStyles = i$4`
 const CARD_NAME = "llm-server-card";
 const EDITOR_NAME = "llm-server-card-editor";
 const DEFAULT_REFRESH_INTERVAL = 30;
-const CARD_VERSION = "2026-08-10-18:55:39";
+const CARD_VERSION = "2026-08-10-20:13:09";
 function getMetricColorClass(value) {
   if (value >= 90) return "critical";
   if (value >= 75) return "warning";
@@ -1677,17 +1677,19 @@ let LlmServerCardEditor = class extends HTMLElement {
     const hostActions = server.customActions ?? [];
     hostActions.forEach((act, ai) => {
       const row = document.createElement("div");
-      row.style.cssText = "display: flex; gap: 6px; align-items: center; margin-bottom: 8px;";
+      row.style.cssText = "display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px;";
       const iname = document.createElement("input");
       iname.value = act.name ?? "";
       iname.placeholder = "Name";
       iname.className = "input-fallback";
       iname.style.flex = "1";
-      const ico = document.createElement("input");
-      ico.value = act.icon || "";
-      ico.placeholder = "Icon (optional)";
-      ico.className = "input-fallback";
-      ico.style.flex = "1";
+      const cbo = document.createElement("ha-combo-box");
+      cbo.hass = this.hass;
+      cbo.label = "Icon";
+      cbo.value = act.icon ? [act.icon] : [];
+      cbo.filter = act.icon ?? "";
+      cbo.items = ["mdi:archive", "mdi:bell", "mdi:briefcase-check", "mdi:brain", "mdi:broom", "mdi:camera", "mdi:calendar", "mdi:check-bold", "mdi:circle-slice-1", "mdi:clock", "mdi:close", "mdi:cloud", "mdi:console", "mdi:cpu-32-bit", "mdi:crosshair", "mdi:database", "mdi:delete", "mdi:delete-scan", "mdi:desk", "mdi:disk-alert", "mdi:engine", "mdi:eye", "mdi:file", "mdi:flag", "mdi:history", "mdi:home", "mdi:home-assistant", "mdi:information", "mdi:lightbulb", "mdi:location", "mdi:lock", "mdi:map", "mdi:magnify", "mdi:memory", "mdi:message", "mdi:monitor", "mdi:note", "mdi:numeric-1-box", "mdi:numeric-2-box", "mdi:numeric-3-box", "mdi:nginx", "mdi:network", "mdi:play", "mdi:playloop", "mdi:power", "mdi:refresh", "mdi:restart", "mdi:robot-happy", "mdi:server", "mdi:settings", "mdi:shield-alert", "mdi:shield-check", "mdi:star", "mdi:stop", "mdi:sync", "mdi:terminal", "mdi:timer", "mdi:transit", "mdi:upload", "mdi:video", "mdi:volume-high", "mdi:weather-windy-variant", "mdi:wrench"];
+      cbo.addEventListener("change", (_e) => sync());
       const isvc = document.createElement("input");
       isvc.value = act.service ?? "";
       isvc.placeholder = "shell_command.x";
@@ -1704,14 +1706,13 @@ let LlmServerCardEditor = class extends HTMLElement {
       });
       const sync = () => {
         const updated = [...hostActions];
-        updated[ai] = { name: iname.value, service: isvc.value, icon: ico.value || void 0 };
+        updated[ai] = { name: iname.value, service: isvc.value, icon: cbo.value?.[0] || void 0 };
         this._setServer("customActions", updated);
       };
       iname.addEventListener("change", sync);
       isvc.addEventListener("change", sync);
-      ico.addEventListener("change", sync);
       row.appendChild(iname);
-      row.appendChild(ico);
+      row.appendChild(cbo);
       row.appendChild(isvc);
       row.appendChild(bdel);
       container.appendChild(row);
@@ -2381,8 +2382,8 @@ let LlmServerCard = class extends i$1 {
   _renderServerActions(server) {
     if (!server.customActions?.length) return b``;
     return b`
-      <div style="display: flex; align-items: center; gap: 8px; padding: 12px 16px 8px; border-bottom: 1px solid var(--divider-color, rgba(0,0,0,0.12));">
-        <span style="font-size:0.7rem; color: var(--secondary-text-color, #757575); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em;">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px 8px; border-bottom: 1px solid var(--divider-color, rgba(0,0,0,0.12));">
+        <span style="font-size:0.7rem; color: var(--secondary-text-color, #757575); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; flex-shrink: 0;">
           ${this._messages.action.custom}
         </span>
         ${server.customActions.map(
