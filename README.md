@@ -20,6 +20,7 @@ A custom Home Assistant Lovelace card for managing AI inference servers. Monitor
 - **Expand/Collapse** — Collapsible per-service metrics with animated chevron (compact mode collapses by default)
 - **Last Updated** — Relative "last update" timestamp in the header
 - **Entity Warning** — Orange indicator when an entity is unavailable
+- **Host Custom Actions** — Add arbitrary buttons (with icons) that call any HA service, rendered at the server level
 - **Service Controls** — Start, stop, restart, logs with one click; buttons disabled during transitions
 - **Manual Refresh** — Force-refresh button to sync card with current HA state
 - **i18n** — French/English translations auto-detected from HA language (`hass.language`)
