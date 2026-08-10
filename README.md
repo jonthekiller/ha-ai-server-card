@@ -142,6 +142,26 @@ options:
 | `server.metrics.gpu_entity` | string | — | GPU usage entity (%) |
 | `server.metrics.memory_entity` | string | — | RAM/VRAM usage entity (%) |
 | `server.metrics.temperature_entity` | string | — | Temperature entity (°C) |
+| `server.customActions` | array | — | Host-level custom actions (see below) |
+
+### Host Custom Actions
+
+Add buttons that call any HA service (e.g. `shell_command.*`) rendered at the server level:
+
+```yaml
+type: custom:llm-server-card
+server:
+  name: DGX Spark
+  customActions:
+    - name: "Restart NGINX"
+      service: shell_command.nginx_restart
+      icon: "mdi:nginx"
+    - name: "Clean cache"
+      service: shell_command.clean_cache
+      icon: "mdi:delete-scan"
+```
+
+In the visual editor, use the "Host Custom Actions" section. The icon field auto-completes ~70 MDI icons.
 
 ### Services
 
