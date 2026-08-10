@@ -1,0 +1,4 @@
+/**
+ * Card configuration types
+ */
+export {};
