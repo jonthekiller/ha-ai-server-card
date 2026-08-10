@@ -518,6 +518,20 @@ export class LlmServerCard extends LitElement {
         ),
       );
     }
+    // Custom actions
+    if (service.customActions?.length) {
+      for (const action of service.customActions) {
+        actions.push(
+          this._renderActionButton(
+            action.name,
+            action.icon ?? 'mdi:console-line',
+            action.service,
+            false,
+            service,
+          ),
+        );
+      }
+    }
 
     if (actions.length === 0) return html``;
 
@@ -612,20 +626,18 @@ export class LlmServerCard extends LitElement {
     if (!this.hass || !isValidService(service)) return;
     const { domain, service: serviceName } = parseService(service);
 
-    // Set optimistic status
-    let pendingStatus: ServiceStatus;
+    // Set optimistic status for known actions
+    let pendingStatus: ServiceStatus | undefined;
     if (action === 'Start') pendingStatus = 'starting';
     else if (action === 'Stop') pendingStatus = 'stopped';
     else if (action === 'Restart') pendingStatus = 'restarting';
-    else return; // Logs action, no status change
 
-    this._setPendingStatus(serviceConfig.name, pendingStatus);
+    if (pendingStatus) this._setPendingStatus(serviceConfig.name, pendingStatus);
 
     try {
       await this.hass.callService(domain, serviceName);
-      const key = action === 'Start' ? 'start' : action === 'Stop' ? 'stop' : 'restart';
       this._showToast(
-        formatMessage(this._messages, 'toast', key, { name: serviceConfig.name }),
+        formatMessage(this._messages, 'toast', 'action_executed', { name: action, service: serviceConfig.name }),
         'success',
       );
     } catch (err) {

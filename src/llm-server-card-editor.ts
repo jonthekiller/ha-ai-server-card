@@ -178,7 +178,6 @@ export class LlmServerCardEditor extends HTMLElement {
     this._fireConfigChanged();
   }
 
-
   /* ── Rendering ───────────────────────────────── */
 
   private _render(): void {
@@ -214,7 +213,12 @@ export class LlmServerCardEditor extends HTMLElement {
       ['temperature_entity', 'Temperature entity'],
     ].forEach(([key, lbl]) => {
       container.appendChild(
-        this._entityField(lbl, String((metrics as any)[key] ?? ''), v => this._setServerMetric(key, v), ['sensor']),
+        this._entityField(
+          lbl,
+          String((metrics as any)[key] ?? ''),
+          (v) => this._setServerMetric(key, v),
+          ['sensor'],
+        ),
       );
     });
 
@@ -472,7 +476,12 @@ export class LlmServerCardEditor extends HTMLElement {
   private _tabBasic(service: ServiceConfig, idx: number): HTMLDivElement {
     const container = document.createElement('div');
     container.appendChild(
-      this._entityField('Status entity (required)', (service as any).status_entity ?? '', (v) => this._setService(idx, 'status_entity', v), ['sensor', 'binary_sensor']),
+      this._entityField(
+        'Status entity (required)',
+        (service as any).status_entity ?? '',
+        (v) => this._setService(idx, 'status_entity', v),
+        ['sensor', 'binary_sensor'],
+      ),
     );
 
     const styleLabel = document.createElement('div');
@@ -520,7 +529,12 @@ export class LlmServerCardEditor extends HTMLElement {
     const perfGrid = document.createElement('div');
     perfGrid.className = 'entity-grid';
     perfGrid.appendChild(
-      this._entityField('vLLM metrics entity', (service as any).metrics_entity ?? '', v => this._setService(idx, 'metrics_entity', v), ['sensor']),
+      this._entityField(
+        'vLLM metrics entity',
+        (service as any).metrics_entity ?? '',
+        (v) => this._setService(idx, 'metrics_entity', v),
+        ['sensor'],
+      ),
     );
     container.appendChild(perfGrid);
 
@@ -538,7 +552,9 @@ export class LlmServerCardEditor extends HTMLElement {
       ['uptime_entity', 'Uptime entity'],
     ].forEach(([key, lbl]) => {
       infoGrid.appendChild(
-        this._entityField(lbl, (service as any)[key] ?? '', v => this._setService(idx, key, v), ['sensor']),
+        this._entityField(lbl, (service as any)[key] ?? '', (v) => this._setService(idx, key, v), [
+          'sensor',
+        ]),
       );
     });
 
@@ -564,7 +580,9 @@ export class LlmServerCardEditor extends HTMLElement {
       ['logs_service', 'Logs'],
     ].forEach(([key, label]) => {
       grid.appendChild(
-        this._serviceField(label, (service as any)[key] ?? '', key, (v) => this._setService(idx, key, v)),
+        this._serviceField(label, (service as any)[key] ?? '', key, (v) =>
+          this._setService(idx, key, v),
+        ),
       );
     });
     container.appendChild(grid);
@@ -652,7 +670,7 @@ export class LlmServerCardEditor extends HTMLElement {
     if (filterEntityTypes) picker.filterEntityTypes = filterEntityTypes;
     picker.addEventListener('value-changed', () => {
       // ha-entity-picker returns ['entity_id'] array
-      onChange(Array.isArray(picker.value) ? (picker.value[0] || '') : (picker.value || ''));
+      onChange(Array.isArray(picker.value) ? picker.value[0] || '' : picker.value || '');
     });
     field.appendChild(picker);
     return field;

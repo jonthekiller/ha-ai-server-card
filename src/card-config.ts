@@ -3,6 +3,18 @@
  */
 
 /**
+ * Custom action definition
+ */
+export interface CustomAction {
+  /** Display label */
+  name: string;
+  /** Service to call (e.g. "notify.messenger") */
+  service: string;
+  /** Optional icon override (e.g. "mdi:message") */
+  icon?: string;
+}
+
+/**
  * Service configuration
  */
 export interface ServiceConfig {
@@ -18,6 +30,7 @@ export interface ServiceConfig {
   stop_service?: string; // e.g., "shell_command.vllm_stop"
   restart_service?: string; // e.g., "shell_command.vllm_restart"
   logs_service?: string; // e.g., "shell_command.vllm_logs"
+  customActions?: CustomAction[];
   // Style
   icon?: string;
   color?: string;
