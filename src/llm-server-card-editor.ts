@@ -252,14 +252,14 @@ export class LlmServerCardEditor extends HTMLElement {
       ico.placeholder = 'mdi:console';
       ico.className = 'input-fallback';
       ico.style.flex = '1';
-      ico.list = 'ha-ai-icons';
+      ico.setAttribute('list', 'ha-ai-icons');
 
       const isvc = document.createElement('input');
       isvc.value = act.service ?? '';
       isvc.placeholder = 'shell_command.x';
       isvc.className = 'input-fallback';
       isvc.style.flex = '2';
-      isvc.list = 'ha-ai-shell-cmds';
+      isvc.setAttribute('list', 'ha-ai-shell-cmds');
 
       const bdel = document.createElement('button');
       bdel.textContent = '×';
