@@ -1387,7 +1387,7 @@ const cardStyles = i$4`
 const CARD_NAME = "llm-server-card";
 const EDITOR_NAME = "llm-server-card-editor";
 const DEFAULT_REFRESH_INTERVAL = 30;
-const CARD_VERSION = "2026-08-10-18:33:04";
+const CARD_VERSION = "2026-08-10-18:55:39";
 function getMetricColorClass(value) {
   if (value >= 90) return "critical";
   if (value >= 75) return "warning";
@@ -1673,6 +1673,59 @@ let LlmServerCardEditor = class extends HTMLElement {
         )
       );
     });
+    container.appendChild(this._section("Host Custom Actions", true));
+    const hostActions = server.customActions ?? [];
+    hostActions.forEach((act, ai) => {
+      const row = document.createElement("div");
+      row.style.cssText = "display: flex; gap: 6px; align-items: center; margin-bottom: 8px;";
+      const iname = document.createElement("input");
+      iname.value = act.name ?? "";
+      iname.placeholder = "Name";
+      iname.className = "input-fallback";
+      iname.style.flex = "1";
+      const ico = document.createElement("input");
+      ico.value = act.icon || "";
+      ico.placeholder = "Icon (optional)";
+      ico.className = "input-fallback";
+      ico.style.flex = "1";
+      const isvc = document.createElement("input");
+      isvc.value = act.service ?? "";
+      isvc.placeholder = "shell_command.x";
+      isvc.className = "input-fallback";
+      isvc.style.flex = "2";
+      const bdel = document.createElement("button");
+      bdel.textContent = "×";
+      bdel.className = "btn-remove";
+      bdel.style.cssText = "padding: 4px 10px; font-size: 1rem; flex-shrink: 0;";
+      bdel.addEventListener("click", () => {
+        const filtered = hostActions.filter((_2, i3) => i3 !== ai);
+        this._setServer("customActions", filtered.length ? filtered : void 0);
+        this._render();
+      });
+      const sync = () => {
+        const updated = [...hostActions];
+        updated[ai] = { name: iname.value, service: isvc.value, icon: ico.value || void 0 };
+        this._setServer("customActions", updated);
+      };
+      iname.addEventListener("change", sync);
+      isvc.addEventListener("change", sync);
+      ico.addEventListener("change", sync);
+      row.appendChild(iname);
+      row.appendChild(ico);
+      row.appendChild(isvc);
+      row.appendChild(bdel);
+      container.appendChild(row);
+    });
+    const addActionBtn = document.createElement("button");
+    addActionBtn.className = "btn-add";
+    addActionBtn.style.marginTop = "4px";
+    addActionBtn.textContent = "+ Add Host Action";
+    addActionBtn.addEventListener("click", () => {
+      const next = [...hostActions, { name: "New Action", service: "" }];
+      this._setServer("customActions", next);
+      this._render();
+    });
+    container.appendChild(addActionBtn);
     container.appendChild(this._section("Services"));
     const services = c2.services || [];
     services.forEach((svc, idx) => {
@@ -1989,66 +2042,6 @@ let LlmServerCardEditor = class extends HTMLElement {
       );
     });
     container.appendChild(grid);
-    const cumLabel = document.createElement("div");
-    cumLabel.className = "label";
-    cumLabel.style.cssText = "margin-top: 16px; margin-bottom: 8px; font-weight: 600; color: var(--primary-color, #529cf6);";
-    cumLabel.textContent = "Custom Actions";
-    container.appendChild(cumLabel);
-    const cumGrid = document.createElement("div");
-    cumGrid.className = "entity-grid";
-    const existing = service.customActions ?? [];
-    existing.forEach((act, ai) => {
-      const row = document.createElement("div");
-      row.style.cssText = "display: flex; gap: 6px; align-items: center; margin-bottom: 8px;";
-      const iname = document.createElement("input");
-      iname.value = act.name ?? "";
-      iname.placeholder = "Name";
-      iname.className = "input-fallback";
-      iname.style.flex = "1";
-      const ico = document.createElement("input");
-      ico.value = act.icon || "";
-      ico.placeholder = "Icon (optional)";
-      ico.className = "input-fallback";
-      ico.style.flex = "1";
-      const isvc = document.createElement("input");
-      isvc.value = act.service ?? "";
-      isvc.placeholder = "Service (e.g., shell_command.x)";
-      isvc.className = "input-fallback";
-      isvc.style.flex = "2";
-      const bdel = document.createElement("button");
-      bdel.textContent = "×";
-      bdel.className = "btn-remove";
-      bdel.style.cssText = "padding: 4px 10px; font-size: 1rem; flex-shrink: 0;";
-      bdel.addEventListener("click", () => {
-        const filtered = existing.filter((_2, i3) => i3 !== ai);
-        this._setService(idx, "customActions", filtered.length ? filtered : void 0);
-        this._render();
-      });
-      const sync = () => {
-        const updated = [...existing];
-        updated[ai] = { name: iname.value, service: isvc.value, icon: ico.value || void 0 };
-        this._setService(idx, "customActions", updated);
-      };
-      iname.addEventListener("change", sync);
-      isvc.addEventListener("change", sync);
-      ico.addEventListener("change", sync);
-      row.appendChild(iname);
-      row.appendChild(ico);
-      row.appendChild(isvc);
-      row.appendChild(bdel);
-      cumGrid.appendChild(row);
-    });
-    const addBtn = document.createElement("button");
-    addBtn.className = "btn-add";
-    addBtn.style.marginTop = "4px";
-    addBtn.textContent = "+ Add Custom Action";
-    addBtn.addEventListener("click", () => {
-      const next = [...existing, { name: "New Action", service: "" }];
-      this._setService(idx, "customActions", next);
-      this._render();
-    });
-    container.appendChild(cumGrid);
-    container.appendChild(addBtn);
     return container;
   }
   /* ── Add service ───────────────────────────── */
@@ -2385,6 +2378,43 @@ let LlmServerCard = class extends i$1 {
     };
     this._setupRefresh();
   }
+  _renderServerActions(server) {
+    if (!server.customActions?.length) return b``;
+    return b`
+      <div style="display: flex; align-items: center; gap: 8px; padding: 12px 16px 8px; border-bottom: 1px solid var(--divider-color, rgba(0,0,0,0.12));">
+        <span style="font-size:0.7rem; color: var(--secondary-text-color, #757575); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em;">
+          ${this._messages.action.custom}
+        </span>
+        ${server.customActions.map(
+      (action) => b`<ha-icon-button
+            .label="${action.name}"
+            title="${action.name}"
+            @click=${() => this._handleServerAction(action)}
+            @click.stop
+          >
+            <ha-icon icon="${action.icon ?? "mdi:console-line"}"></ha-icon>
+          </ha-icon-button>`
+    )}
+      </div>
+    `;
+  }
+  async _handleServerAction(action) {
+    if (!this.hass) return;
+    const { domain, service: serviceName } = parseService(action.service);
+    try {
+      await this.hass.callService(domain, serviceName);
+      this._showToast(
+        formatMessage(this._messages, "toast", "action_executed", { name: action.name, service: this._config.server.name }),
+        "success"
+      );
+    } catch (err) {
+      console.error(`Failed to call ${action.service}:`, err);
+      this._showToast(
+        formatMessage(this._messages, "toast", "failed", { name: action.name }),
+        "error"
+      );
+    }
+  }
   getCardSize() {
     if (!this._config) return 1;
     return Math.max(3, this._config.services.length + 1);
@@ -2398,6 +2428,7 @@ let LlmServerCard = class extends i$1 {
       <ha-card>
         ${this._renderHeader(server, options)}
         ${server.metrics && options.show_server_metrics !== false ? this._renderServerMetrics(server.metrics, options) : ""}
+        ${this._renderServerActions(server)}
         ${this._renderServices(services, options)} ${this._toast ? this._renderToast() : ""}
       </ha-card>
     `;
@@ -2718,19 +2749,6 @@ let LlmServerCard = class extends i$1 {
           service
         )
       );
-    }
-    if (service.customActions?.length) {
-      for (const action of service.customActions) {
-        actions.push(
-          this._renderActionButton(
-            action.name,
-            action.icon ?? "mdi:console-line",
-            action.service,
-            false,
-            service
-          )
-        );
-      }
     }
     if (actions.length === 0) return b``;
     return b`<div class="service-actions">${actions}</div>`;
