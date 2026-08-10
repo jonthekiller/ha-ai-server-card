@@ -587,6 +587,79 @@ export class LlmServerCardEditor extends HTMLElement {
     });
     container.appendChild(grid);
 
+    // ── Custom Actions ──
+    const cumLabel = document.createElement('div');
+    cumLabel.className = 'label';
+    cumLabel.style.cssText = 'margin-top: 16px; margin-bottom: 8px; font-weight: 600; color: var(--primary-color, #529cf6);';
+    cumLabel.textContent = 'Custom Actions';
+    container.appendChild(cumLabel);
+
+    const cumGrid = document.createElement('div');
+    cumGrid.className = 'entity-grid';
+    const existing = service.customActions ?? [];
+
+    existing.forEach((act, ai) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display: flex; gap: 6px; align-items: center; margin-bottom: 8px;';
+
+      const iname = document.createElement('input');
+      iname.value = act.name ?? '';
+      iname.placeholder = 'Name';
+      iname.className = 'input-fallback';
+      iname.style.flex = '1';
+
+      const ico = document.createElement('input');
+      ico.value = act.icon || '';
+      ico.placeholder = 'Icon (optional)';
+      ico.className = 'input-fallback';
+      ico.style.flex = '1';
+
+      const isvc = document.createElement('input');
+      isvc.value = act.service ?? '';
+      isvc.placeholder = 'Service (e.g., shell_command.x)';
+      isvc.className = 'input-fallback';
+      isvc.style.flex = '2';
+
+      const bdel = document.createElement('button');
+      bdel.textContent = '×';
+      bdel.className = 'btn-remove';
+      bdel.style.cssText = 'padding: 4px 10px; font-size: 1rem; flex-shrink: 0;';
+      bdel.addEventListener('click', () => {
+        const filtered = existing.filter((_, i) => i !== ai);
+        this._setService(idx, 'customActions', filtered.length ? filtered : undefined);
+        this._render();
+      });
+
+      const sync = () => {
+        const updated = [...existing];
+        updated[ai] = { name: iname.value, service: isvc.value, icon: ico.value || undefined };
+        this._setService(idx, 'customActions', updated);
+      };
+
+      const apply = () => { sync(); this._render(); };
+      iname.addEventListener('change', sync);
+      isvc.addEventListener('change', sync);
+      ico.addEventListener('change', sync);
+      row.appendChild(iname);
+      row.appendChild(ico);
+      row.appendChild(isvc);
+      row.appendChild(bdel);
+      cumGrid.appendChild(row);
+    });
+
+    const addBtn = document.createElement('button');
+    addBtn.className = 'btn-add';
+    addBtn.style.marginTop = '4px';
+    addBtn.textContent = '+ Add Custom Action';
+    addBtn.addEventListener('click', () => {
+      const next = [...existing, { name: 'New Action', service: '' }];
+      this._setService(idx, 'customActions', next);
+      this._render();
+    });
+
+    container.appendChild(cumGrid);
+    container.appendChild(addBtn);
+
     return container;
   }
 
