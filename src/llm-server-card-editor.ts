@@ -236,10 +236,11 @@ export class LlmServerCardEditor extends HTMLElement {
       iname.className = 'input-fallback';
       iname.style.flex = '1';
 
-      const ico = document.createElement('ha-icon-picker') as any;
-      ico.hass = this.hass;
-      ico.value = act.icon ?? '';
-      ico.addEventListener('value-changed', () => sync());
+      const ico = document.createElement('input');
+      ico.value = act.icon || '';
+      ico.placeholder = 'mdi:...';
+      ico.className = 'input-fallback';
+      ico.style.flex = '1';
 
       const isvc = document.createElement('input');
       isvc.value = act.service ?? '';
