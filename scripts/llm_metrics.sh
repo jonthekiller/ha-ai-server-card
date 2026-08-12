@@ -1,5 +1,5 @@
 #!/bin/bash
-#
+# 
 # Returns AI backend metrics (vLLM, SGLang, or ds4-server) in HA-compatible JSON:
 #   {"running":N,"waiting":N,"ttft":N,"itl":N,"tokens":N,"model":"...","uptime":...}
 #
@@ -15,20 +15,20 @@
 #   ttft     = 0                                (no TTFT histogram exposed)
 #   itl      = 1000 / ds4_decode_tok_s          (ms per token, derived from decode rate)
 #   tokens   = ds4_tok_per_step                 (tokens per step == Tok/Iter)
+#
 
 PORT=$1
-MODEL=${2//\'/}   # strip quotes: HA passes 'Qwen3.6-27B'
+MODEL=${2//\\'/}   # strip quotes: HA passes 'Qwen3.6-27B'
 
-RAW=$(ssh -i /config/ssh_ai_server -o StrictHostKeyChecking=no USER@AI-SERVER-HOST \
-  "curl -s --max-time 5 localhost:${PORT}/metrics")
-SVC_RESPONSE=$(ssh -i /config/ssh_ai_server -o StrictHostKeyChecking=no USER@AI-SERVER-HOST \
-  "curl -s --max-time 5 localhost:${PORT}/get_server_info" 2>/dev/null)
+SSH="ssh -i /config/ssh_ai_server -o StrictHostKeyChecking=no USER@AI-SERVER-HOST"
+
+RAW=$($SSH "curl -s --max-time 5 localhost:${PORT}/metrics")
+SVC_RESPONSE=$($SSH "curl -s --max-time 5 localhost:${PORT}/get_server_info" 2>/dev/null)
 
 # ── vLLM ──────────────────────────────────────────────────
-if echo "$RAW" | grep -q 'num_requests_running\|^vllm:'; then
+if echo "$RAW" | grep -q 'num_requests_running\\|^vllm:'; then
   # Get model from /v1/models endpoint
-  SVC_MODEL=$(ssh -i /config/ssh_ai_server -o StrictHostKeyChecking=no USER@AI-SERVER-HOST \
-    "curl -s --max-time 5 localhost:${PORT}/v1/models" 2>/dev/null | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+  SVC_MODEL=$($SSH "curl -s --max-time 5 localhost:${PORT}/v1/models" 2>/dev/null | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
 
   # Get process_start_time from metrics to derive uptime
   START_TIME=$(echo "$RAW" | grep '^process_start_time_seconds' | awk '{print $2}')
@@ -55,17 +55,16 @@ if echo "$RAW" | grep -q 'num_requests_running\|^vllm:'; then
       itl=(on>0 ? os/on*1000 : 0);
       ctx=(itl>0 ? 1000/itl : 0);
       clean_model=(model != "" ? model : "unknown");
-      gsub(/"/, "\\\"", clean_model);
-      printf "{\"running\":%d,\"waiting\":%d,\"ttft\":%.0f,\"itl\":%.0f,\"tokens\":%s,\"ctx\":%.0f,\"model\":\"%s\",\"uptime\":%d}\n", r, w, ttft, itl, (itl>0 ? 1000/itl : 0), ctx, clean_model, uptime
+      gsub(/\"/, "\\\\\\\"", clean_model);
+      printf "{\"running\":%d,\"waiting\":%d,\"ttft\":%.0f,\"itl\":%.0f,\"tokens\":%s,\"ctx\":%.0f,\"model\":\"%s\",\"uptime\":%d}", r, w, ttft, itl, (itl>0 ? 1000/itl : 0), ctx, clean_model, uptime
     }'
   exit 0
 fi
 
 # ── SGLang ────────────────────────────────────────────────
-if echo "$RAW" | grep -q 'sglang:num_running_reqs\|^sglang:'; then
+if echo "$RAW" | grep -q 'sglang:num_running_reqs\\|^sglang:'; then
   # Get model from /v1/models endpoint
-  SVC_MODEL=$(ssh -i /config/ssh_ai_server -o StrictHostKeyChecking=no USER@AI-SERVER-HOST \
-    "curl -s --max-time 5 localhost:${PORT}/v1/models" 2>/dev/null | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+  SVC_MODEL=$($SSH "curl -s --max-time 5 localhost:${PORT}/v1/models" 2>/dev/null | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
 
   # Get process_start_time from metrics to derive uptime
   SG_START=$(echo "$RAW" | grep '^process_start_time_seconds' | awk '{print $2}')
@@ -85,7 +84,7 @@ svc_model = '$SVC_MODEL'
 
 def val(prefix):
     \"\"\"Get value for lines starting with sglang:<prefix>, filtered by model.\"\"\"
-    pat = r'^sglang:' + re.escape(prefix) + r'(\{[^}]*\})?\t?(.+)$'
+    pat = r'^sglang:' + re.escape(prefix) + r'(\{[^}]*})?\\t?(.+)$'
     for m in re.finditer(pat, lines, re.MULTILINE):
         label_block = m.group(1) or ''
         rest = m.group(2).strip()
@@ -131,8 +130,7 @@ fi
 
 # ── ds4-server ────────────────────────────────────────────
 # Get model from /v1/models endpoint
-DSModel=$(ssh -i /config/ssh_ai_server -o StrictHostKeyChecking=no USER@AI-SERVER-HOST \
-  "curl -s --max-time 5 localhost:${PORT}/v1/models" 2>/dev/null | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+DSModel=$($SSH "curl -s --max-time 5 localhost:${PORT}/v1/models" 2>/dev/null | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
 
 # Get uptime from process_start_time or ps aux
 DS4_UPTIME=0
@@ -158,8 +156,8 @@ if echo "$RAW" | grep -q '^ds4_'; then
     END {
       itl=(dec>0 ? 1000/dec : 0);
       clean_model=(model != "" ? model : "unknown");
-      gsub(/"/, "\\\"", clean_model);
-      printf "{\"running\":%d,\"waiting\":%d,\"ttft\":0,\"itl\":%.0f,\"tokens\":%.0f,\"ctx\":%.0f,\"model\":\"%s\",\"uptime\":%d}\n", r, w, itl, dec, kv*100, clean_model, uptime
+      gsub(/\"/, "\\\\\\\"", clean_model);
+      printf "{\"running\":%d,\"waiting\":%d,\"ttft\":0,\"itl\":%.0f,\"tokens\":%.0f,\"ctx\":%.0f,\"model\":\"%s\",\"uptime\":%d}", r, w, itl, dec, kv*100, clean_model, uptime
     }'
   exit 0
 fi
@@ -175,7 +173,7 @@ model = d.get('model_name', 'unknown')
 itl = 1000 / gen_tp if gen_tp > 0 else 0
 tokens = gen_tp + prefill_tp
 print(json.dumps({'running': 0, 'waiting': 0, 'ttft': 0, 'itl': round(itl), 'tokens': round(tokens), 'ctx': round(tokens), 'model': model, 'uptime': 0}))
-" "$SVC_RESPONSE"
+" \"$SVC_RESPONSE\"
   exit 0
 fi
 
