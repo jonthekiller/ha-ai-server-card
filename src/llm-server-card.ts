@@ -337,11 +337,12 @@ export class LlmServerCard extends LitElement {
   private _renderServiceCard(service: ServiceConfig, options: DisplayOptions) {
     const status = this._getServiceStatus(service);
     const icon = service.icon || getServiceIcon(service.name);
-    // Model: show_model toggle + metrics_entity.attributes.model
+    // Model: service.model override > metrics_entity.attributes.model
     const modelFromMetrics = service.metrics_entity
       ? (this.hass?.states[service.metrics_entity]?.attributes?.model as string | undefined)
       : undefined;
-    const model = options.show_model !== false ? modelFromMetrics : undefined;
+    const modelOverride = (service as any).model;
+    const model = options.show_model !== false ? (modelOverride || modelFromMetrics) : undefined;
     const expanded = this._isServiceExpanded(service.name, !!options.compact);
 
     return html`
