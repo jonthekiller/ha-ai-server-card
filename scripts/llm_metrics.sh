@@ -41,20 +41,25 @@ detect_status() {
     # Check Docker container existence and state
     local docker_state
     docker_state=$($SSH "docker inspect --format '{{.State.Status}}' $CONTAINER 2>/dev/null || echo 'not_found'")
-    if [ "$docker_state" != "running" ]; then
-      echo "stopped"
+    if [ "$docker_state" = "running" ]; then
+      # Container is running — check health
+      local health
+      health=$($SSH "docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' $CONTAINER 2>/dev/null || echo 'error'")
+      case "$health" in
+        healthy) echo "healthy" ;;
+        starting|unhealthy) echo "starting" ;;
+        none) echo "healthy" ;;
+        *) echo "unhealthy" ;;
+      esac
       return
     fi
 
-    # Container is running — check health
-    local health
-    health=$($SSH "docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' $CONTAINER 2>/dev/null || echo 'error'")
-    case "$health" in
-      healthy) echo "healthy" ;;
-      starting|unhealthy) echo "starting" ;;
-      none) echo "healthy" ;;
-      *) echo "unhealthy" ;;
-    esac
+    # Docker inspect failed or container not found — fallback to curl
+    if $SSH "curl -s --max-time 3 localhost:${port}/metrics" >/dev/null 2>&1; then
+      echo "healthy"
+    else
+      echo "stopped"
+    fi
     return
   fi
 
