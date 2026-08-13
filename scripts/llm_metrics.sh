@@ -40,11 +40,11 @@ detect_status() {
 
     # Check Docker container existence and state
     local docker_state
-    docker_state=$($SSH "docker inspect --format '{{.State.Status}}' $CONTAINER 2>/dev/null || echo 'not_found'")
+    docker_state=$($SSH "sudo docker inspect --format '{{.State.Status}}' $CONTAINER 2>/dev/null || echo 'not_found'")
     if [ "$docker_state" = "running" ]; then
       # Container is running — check health
       local health
-      health=$($SSH "docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' $CONTAINER 2>/dev/null || echo 'error'")
+      health=$($SSH "sudo docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' $CONTAINER 2>/dev/null || echo 'error'")
       case "$health" in
         healthy) echo "healthy" ;;
         starting|unhealthy) echo "starting" ;;
