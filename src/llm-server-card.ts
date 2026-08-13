@@ -588,18 +588,18 @@ export class LlmServerCard extends LitElement {
     const pending = this._pendingStatuses.get(service.name);
     if (pending) {
       // Clear if HA state has caught up
-      if (service.status_entity && this.hass) {
-        const entity = this.hass.states[service.status_entity];
+      if (service.metrics_entity && this.hass) {
+        const entity = this.hass.states[service.metrics_entity];
         if (entity) {
-          const lower = entity.state.toLowerCase();
+          const statusAttr = (entity.attributes?.status as string | undefined)?.toLowerCase();
           if (
             (pending.status === 'restarting' || pending.status === 'starting') &&
-            (lower.includes('running') || lower === 'ready')
+            (statusAttr === 'healthy' || statusAttr === 'starting')
           ) {
             this._clearPendingStatus(service.name);
           } else if (
             pending.status === 'stopped' &&
-            (lower.includes('stopped') || lower === 'off' || lower === 'down')
+            (statusAttr === 'stopped' || statusAttr === 'unhealthy')
           ) {
             this._clearPendingStatus(service.name);
           }
@@ -608,21 +608,16 @@ export class LlmServerCard extends LitElement {
       return pending.status;
     }
 
-    if (!service.status_entity || !this.hass) return 'unknown';
-    const entity = this.hass.states[service.status_entity];
+    // Read status from metrics_entity.attributes.status
+    if (!service.metrics_entity || !this.hass) return 'unknown';
+    const entity = this.hass.states[service.metrics_entity];
     if (!entity) return 'unknown';
 
-    const lower = entity.state.toLowerCase();
-    if (lower.includes('running') || lower === 'on' || lower === 'ready') return 'running';
-    if (
-      lower.includes('stopped') ||
-      lower.includes('exited') ||
-      lower === 'off' ||
-      lower === 'down'
-    )
-      return 'stopped';
-    if (lower === 'starting') return 'starting';
-    if (lower.includes('restarting') || lower.includes('created')) return 'restarting';
+    const statusAttr = (entity.attributes?.status as string | undefined)?.toLowerCase();
+    if (statusAttr === 'healthy') return 'running';
+    if (statusAttr === 'stopped') return 'stopped';
+    if (statusAttr === 'starting') return 'starting';
+    if (statusAttr === 'unhealthy') return 'restarting';
     return 'unknown';
   }
 
