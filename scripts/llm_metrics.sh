@@ -1,7 +1,7 @@
 #!/bin/bash
-# Returns AI backend metrics (vLLM, SGLang, or ds4-server) in HA-compatible JSON
+# Returns AI backend metrics (vLLM, SGLang, or ds4-server) in HA-compatible JSON:
 #   {"running":N,"waiting":N,"ttft":N,"itl":N,"tokens":N,"ctx":N,"model":"...","uptime":N,"status":"healthy"}
-# Pure shell — no Python, no broken awk
+# Pure shell — no Python, no broken awk gsub
 # Usage: llm_metrics.sh <port> [model_name] [check_only]
 #   check_only: if "status", returns only {"status":"healthy"|"unhealthy"}
 
@@ -31,6 +31,11 @@ fi
 # ── vLLM ──────────────────────────────────────────────────
 if echo "$RAW" | grep -q 'num_requests_running\|^vllm:'; then
   SVC_MODEL=$($SSH "curl -s --max-time 3 localhost:${PORT}/v1/models" 2>/dev/null | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+
+  # Sanitize model name with sed (fixes broken awk gsub)
+  CLEAN_MODEL=$(echo "${SVC_MODEL:-unknown}" | sed 's/\\/\\\\/g; s/"/\\"/g')
+
+  # Get process_start_time from metrics to derive uptime
   START_TIME=$(echo "$RAW" | grep '^process_start_time_seconds' | awk '{print $2}')
   NOW=$(date +%s)
   UPTIME=0
@@ -39,6 +44,7 @@ if echo "$RAW" | grep -q 'num_requests_running\|^vllm:'; then
     UPTIME=$(( NOW - START_EPOCH ))
   fi
 
+  # Extract metrics with individual grep + awk (no multi-line awk program)
   RUNNING=$(echo "$RAW" | grep '^num_requests_running' | awk '{print $2}')
   WAITING=$(echo "$RAW" | grep '^num_requests_waiting' | awk '{print $2}')
   TTFT_SUM=$(echo "$RAW" | grep '^time_to_first_token_seconds_sum' | awk '{print $2}')
@@ -63,8 +69,6 @@ if echo "$RAW" | grep -q 'num_requests_running\|^vllm:'; then
     fi
   fi
 
-  CLEAN_MODEL=$(echo "${SVC_MODEL:-unknown}" | sed 's/\\/\\\\/g; s/"/\\"/g')
-
   echo "{\"running\":${RUNNING},\"waiting\":${WAITING},\"ttft\":${TTFT_MS},\"itl\":${ITL_MS},\"tokens\":${TOKENS:-0},\"ctx\":${CTX},\"model\":\"${CLEAN_MODEL}\",\"uptime\":${UPTIME},\"status\":\"healthy\"}"
   exit 0
 fi
@@ -72,6 +76,11 @@ fi
 # ── SGLang ────────────────────────────────────────────────
 if echo "$RAW" | grep -q 'sglang:num_running_reqs\|^sglang:'; then
   SVC_MODEL=$($SSH "curl -s --max-time 3 localhost:${PORT}/v1/models" 2>/dev/null | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+
+  # Sanitize model name with sed
+  CLEAN_MODEL=$(echo "${SVC_MODEL:-unknown}" | sed 's/\\/\\\\/g; s/"/\\"/g')
+
+  # Get uptime
   START_TIME=$(echo "$RAW" | grep '^process_start_time_seconds' | awk '{print $2}')
   NOW=$(date +%s)
   UPTIME=0
@@ -80,6 +89,7 @@ if echo "$RAW" | grep -q 'sglang:num_running_reqs\|^sglang:'; then
     UPTIME=$(( NOW - START_EPOCH ))
   fi
 
+  # Extract metrics individually
   RUNNING=$(echo "$RAW" | grep 'sglang:num_running_reqs' | awk '{print $2}')
   WAITING=$(echo "$RAW" | grep 'sglang:num_queue_reqs' | awk '{print $2}')
   TTFT_SUM=$(echo "$RAW" | grep 'sglang:time_to_first_token_seconds_sum' | awk '{print $2}')
@@ -103,8 +113,6 @@ if echo "$RAW" | grep -q 'sglang:num_running_reqs\|^sglang:'; then
     fi
   fi
 
-  CLEAN_MODEL=$(echo "${SVC_MODEL:-unknown}" | sed 's/\\/\\\\/g; s/"/\\"/g')
-
   echo "{\"running\":${RUNNING},\"waiting\":${WAITING},\"ttft\":${TTFT_MS},\"itl\":${ITL_MS},\"tokens\":0,\"ctx\":${CTX},\"model\":\"${CLEAN_MODEL}\",\"uptime\":${UPTIME},\"status\":\"healthy\"}"
   exit 0
 fi
@@ -112,6 +120,11 @@ fi
 # ── ds4-server ────────────────────────────────────────────
 if echo "$RAW" | grep -q '^ds4_'; then
   DS_MODEL=$($SSH "curl -s --max-time 3 localhost:${PORT}/v1/models" 2>/dev/null | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+
+  # Sanitize model name with sed
+  CLEAN_MODEL=$(echo "${DS_MODEL:-unknown}" | sed 's/\\/\\\\/g; s/"/\\"/g')
+
+  # Get uptime
   DS_START=$(echo "$RAW" | grep '^process_start_time_seconds' | awk '{print $2}')
   DS_NOW=$(date +%s)
   DS_UPTIME=0
@@ -120,6 +133,7 @@ if echo "$RAW" | grep -q '^ds4_'; then
     DS_UPTIME=$(( DS_NOW - DS_EPOCH ))
   fi
 
+  # Extract metrics individually
   DS_RUNNING=$(echo "$RAW" | grep '^ds4_requests_inflight' | awk '{print $2}')
   DS_DECODE=$(echo "$RAW" | grep '^ds4_decode_tok_s' | awk '{print $2}')
   DS_PER_STEP=$(echo "$RAW" | grep '^ds4_tok_per_step' | awk '{print $2}')
@@ -129,8 +143,6 @@ if echo "$RAW" | grep -q '^ds4_'; then
   if [ -n "$DS_DECODE" ] && [ "$DS_DECODE" != "0" ]; then
     ITL_MS=$(( 1000 / DS_DECODE ))
   fi
-
-  CLEAN_MODEL=$(echo "${DS_MODEL:-unknown}" | sed 's/\\/\\\\/g; s/"/\\"/g')
 
   echo "{\"running\":${DS_RUNNING},\"waiting\":0,\"ttft\":0,\"itl\":${ITL_MS},\"tokens\":${DS_PER_STEP:-0},\"ctx\":0,\"model\":\"${CLEAN_MODEL}\",\"uptime\":${DS_UPTIME},\"status\":\"healthy\"}"
   exit 0
