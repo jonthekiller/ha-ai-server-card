@@ -71,6 +71,14 @@ detect_status() {
   fi
 }
 
+# ── Helper: extract value from vLLM metrics line ──────────
+# vLLM format: vllm:metric_name{labels} value
+# Returns the last line matching the pattern, extracts value after the closing brace
+extract_vllm() {
+  local pattern=$1
+  echo "$RAW" | grep "$pattern" | tail -1 | sed 's/.*} //'
+}
+
 # ── Health check ──────────────────────────────────────────
 RAW=$($SSH "curl -s --max-time 5 localhost:${PORT}/metrics" 2>/dev/null)
 if [ -z "$RAW" ]; then
@@ -80,7 +88,7 @@ if [ -z "$RAW" ]; then
 fi
 
 # ── vLLM ──────────────────────────────────────────────────
-if echo "$RAW" | grep -q 'num_requests_running\|^vllm:'; then
+if echo "$RAW" | grep -q '^vllm:'; then
   SVC_MODEL=$($SSH "curl -s --max-time 3 localhost:${PORT}/v1/models" 2>/dev/null | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
   CLEAN_MODEL=$(echo "${SVC_MODEL:-unknown}" | sed 's/\\/\\\\/g; s/"/\\"/g')
 
@@ -92,13 +100,14 @@ if echo "$RAW" | grep -q 'num_requests_running\|^vllm:'; then
     UPTIME=$(( NOW - START_EPOCH ))
   fi
 
-  RUNNING=$(echo "$RAW" | grep '^num_requests_running' | awk '{print $2}')
-  WAITING=$(echo "$RAW" | grep '^num_requests_waiting' | awk '{print $2}')
-  TTFT_SUM=$(echo "$RAW" | grep '^time_to_first_token_seconds_sum' | awk '{print $2}')
-  TTFT_COUNT=$(echo "$RAW" | grep '^time_to_first_token_seconds_count' | awk '{print $2}')
-  ITL_SUM=$(echo "$RAW" | grep '^time_per_output_token_seconds_sum' | awk '{print $2}')
-  ITL_COUNT=$(echo "$RAW" | grep '^time_per_output_token_seconds_count' | awk '{print $2}')
-  TOKENS=$(echo "$RAW" | grep '^iteration_tokens_total_sum' | awk '{print $2}')
+  RUNNING=$(extract_vllm '^vllm:num_requests_running{')
+  WAITING=$(extract_vllm '^vllm:num_requests_waiting{')
+  TTFT_SUM=$(extract_vllm '^vllm:time_to_first_token_seconds_sum{')
+  TTFT_COUNT=$(extract_vllm '^vllm:time_to_first_token_seconds_count{')
+  ITL_SUM=$(extract_vllm '^vllm:request_time_per_output_token_seconds_sum{')
+  ITL_COUNT=$(extract_vllm '^vllm:request_time_per_output_token_seconds_count{')
+  # iteration_tokens_total is a histogram — use the max bucket (inf)
+  TOKENS=$(extract_vllm '^vllm:iteration_tokens_total_bucket{le="inf"}')
 
   RUNNING=${RUNNING:-0}
   WAITING=${WAITING:-0}
@@ -107,12 +116,12 @@ if echo "$RAW" | grep -q 'num_requests_running\|^vllm:'; then
   CTX=0
 
   if [ -n "$TTFT_COUNT" ] && [ "$TTFT_COUNT" != "0" ]; then
-    TTFT_MS=$(( TTFT_SUM / TTFT_COUNT * 1000 ))
+    TTFT_MS=$(awk "BEGIN {printf \"%d\", $TTFT_SUM / $TTFT_COUNT * 1000}")
   fi
   if [ -n "$ITL_COUNT" ] && [ "$ITL_COUNT" != "0" ]; then
-    ITL_MS=$(( ITL_SUM / ITL_COUNT * 1000 ))
+    ITL_MS=$(awk "BEGIN {printf \"%d\", $ITL_SUM / $ITL_COUNT * 1000}")
     if [ "$ITL_MS" -gt 0 ]; then
-      CTX=$(( 1000 / ITL_MS ))
+      CTX=$(awk "BEGIN {printf \"%d\", 1000 / $ITL_MS}")
     fi
   fi
 
@@ -122,7 +131,7 @@ if echo "$RAW" | grep -q 'num_requests_running\|^vllm:'; then
 fi
 
 # ── SGLang ────────────────────────────────────────────────
-if echo "$RAW" | grep -q 'sglang:num_running_reqs\|^sglang:'; then
+if echo "$RAW" | grep -q '^sglang:'; then
   SVC_MODEL=$($SSH "curl -s --max-time 3 localhost:${PORT}/v1/models" 2>/dev/null | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
   CLEAN_MODEL=$(echo "${SVC_MODEL:-unknown}" | sed 's/\\/\\\\/g; s/"/\\"/g')
 
@@ -148,12 +157,12 @@ if echo "$RAW" | grep -q 'sglang:num_running_reqs\|^sglang:'; then
   CTX=0
 
   if [ -n "$TTFT_COUNT" ] && [ "$TTFT_COUNT" != "0" ]; then
-    TTFT_MS=$(( TTFT_SUM / TTFT_COUNT * 1000 ))
+    TTFT_MS=$(awk "BEGIN {printf \"%d\", $TTFT_SUM / $TTFT_COUNT * 1000}")
   fi
   if [ -n "$ITL_COUNT" ] && [ "$ITL_COUNT" != "0" ]; then
-    ITL_MS=$(( ITL_SUM / ITL_COUNT * 1000 ))
+    ITL_MS=$(awk "BEGIN {printf \"%d\", $ITL_SUM / $ITL_COUNT * 1000}")
     if [ "$ITL_MS" -gt 0 ]; then
-      CTX=$(( 1000 / ITL_MS ))
+      CTX=$(awk "BEGIN {printf \"%d\", 1000 / $ITL_MS}")
     fi
   fi
 
