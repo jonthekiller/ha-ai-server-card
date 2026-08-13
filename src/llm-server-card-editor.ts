@@ -611,20 +611,6 @@ export class LlmServerCardEditor extends HTMLElement {
     infoLabel.textContent = 'Info';
     container.appendChild(infoLabel);
 
-    const infoGrid = document.createElement('div');
-    infoGrid.className = 'entity-grid';
-    container.appendChild(infoGrid);
-    [
-      ['model_entity', 'Model entity'],
-      ['uptime_entity', 'Uptime entity'],
-    ].forEach(([key, lbl]) => {
-      infoGrid.appendChild(
-        this._entityField(lbl, (service as any)[key] ?? '', (v) => this._setService(idx, key, v), [
-          'sensor',
-        ]),
-      );
-    });
-
     return container;
   }
 

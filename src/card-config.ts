@@ -19,11 +19,8 @@ export interface CustomAction {
  */
 export interface ServiceConfig {
   name: string;
-  // vLLM performance metrics (single JSON sensor) — also provides status
+  // vLLM performance metrics (single JSON sensor) — also provides status, model, uptime
   metrics_entity?: string;
-  // Info (optional fallbacks)
-  model_entity?: string;
-  uptime_entity?: string;
   // Actions (per-service)
   start_service?: string;
   stop_service?: string;

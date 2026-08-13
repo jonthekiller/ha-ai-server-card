@@ -1387,7 +1387,7 @@ const cardStyles = i$4`
 const CARD_NAME = "llm-server-card";
 const EDITOR_NAME = "llm-server-card-editor";
 const DEFAULT_REFRESH_INTERVAL = 30;
-const CARD_VERSION = "2026-08-13-14:48:46";
+const CARD_VERSION = "2026-08-13-16:05:52";
 function getMetricColorClass(value) {
   if (value >= 90) return "critical";
   if (value >= 75) return "warning";
@@ -2004,19 +2004,6 @@ let LlmServerCardEditor = class extends HTMLElement {
     infoLabel.style.cssText = "margin-bottom:4px;margin-top:8px;";
     infoLabel.textContent = "Info";
     container.appendChild(infoLabel);
-    const infoGrid = document.createElement("div");
-    infoGrid.className = "entity-grid";
-    container.appendChild(infoGrid);
-    [
-      ["model_entity", "Model entity"],
-      ["uptime_entity", "Uptime entity"]
-    ].forEach(([key, lbl]) => {
-      infoGrid.appendChild(
-        this._entityField(lbl, service[key] ?? "", (v2) => this._setService(idx, key, v2), [
-          "sensor"
-        ])
-      );
-    });
     return container;
   }
   /* ── Tab: Actions ─────────────────────────── */
@@ -2566,9 +2553,8 @@ let LlmServerCard = class extends i$1 {
   _renderServiceCard(service, options) {
     const status = this._getServiceStatus(service);
     const icon = service.icon || getServiceIcon(service.name);
-    const modelEntity = service.model_entity ? this.hass?.states[service.model_entity] : void 0;
     const modelFromMetrics = service.metrics_entity ? this.hass?.states[service.metrics_entity]?.attributes?.model : void 0;
-    const model = options.show_model !== false ? modelEntity?.state || modelFromMetrics : void 0;
+    const model = options.show_model !== false ? modelFromMetrics : void 0;
     const expanded = this._isServiceExpanded(service.name, !!options.compact);
     return b`
       <div class="service-card" style="--service-color: ${service.color || "var(--primary-color)"}">
@@ -2686,13 +2672,10 @@ let LlmServerCard = class extends i$1 {
   }
   _renderUptime(service, options) {
     if (options.show_uptime === false) return b``;
-    const uptimeEntity = service.uptime_entity ? this.hass?.states[service.uptime_entity] : void 0;
     const uptimeFromMetrics = service.metrics_entity ? this.hass?.states[service.metrics_entity]?.attributes?.uptime : void 0;
-    const uptimeVal = uptimeEntity?.state || uptimeFromMetrics;
-    if (!uptimeVal && !uptimeEntity) return b``;
-    const isUnavailable = !uptimeVal || this._isEntityUnavailable(uptimeEntity) ? uptimeFromMetrics ? false : true : false;
+    const uptimeVal = uptimeFromMetrics;
+    if (!uptimeVal) return b``;
     const displayUptime = () => {
-      if (!uptimeVal) return "—";
       const secs = Number(uptimeVal);
       if (!isNaN(secs) && secs > 0) return formatUptime(secs);
       return uptimeVal;
@@ -2700,11 +2683,6 @@ let LlmServerCard = class extends i$1 {
     return b`<div class="service-uptime">
       <ha-icon icon="mdi:clock-outline"></ha-icon>
       <span>${displayUptime()}</span>
-      ${isUnavailable ? b`<ha-icon
-              class="entity-warning"
-              icon="mdi:alert-circle-outline"
-              title="Entity unavailable"
-            ></ha-icon>` : ""}
     </div>`;
   }
   _renderActions(service, status) {

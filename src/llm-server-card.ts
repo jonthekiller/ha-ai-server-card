@@ -337,12 +337,11 @@ export class LlmServerCard extends LitElement {
   private _renderServiceCard(service: ServiceConfig, options: DisplayOptions) {
     const status = this._getServiceStatus(service);
     const icon = service.icon || getServiceIcon(service.name);
-    // Model: show_model toggle + model_entity (or fallback to metrics_entity attributes)
-    const modelEntity = service.model_entity ? this.hass?.states[service.model_entity] : undefined;
+    // Model: show_model toggle + metrics_entity.attributes.model
     const modelFromMetrics = service.metrics_entity
       ? (this.hass?.states[service.metrics_entity]?.attributes?.model as string | undefined)
       : undefined;
-    const model = options.show_model !== false ? modelEntity?.state || modelFromMetrics : undefined;
+    const model = options.show_model !== false ? modelFromMetrics : undefined;
     const expanded = this._isServiceExpanded(service.name, !!options.compact);
 
     return html`
@@ -473,25 +472,14 @@ export class LlmServerCard extends LitElement {
   private _renderUptime(service: ServiceConfig, options: DisplayOptions): TemplateResult {
     if (options.show_uptime === false) return html``;
 
-    const uptimeEntity = service.uptime_entity
-      ? this.hass?.states[service.uptime_entity]
-      : undefined;
     const uptimeFromMetrics = service.metrics_entity
       ? (this.hass?.states[service.metrics_entity]?.attributes?.uptime as string | undefined)
       : undefined;
 
-    const uptimeVal = uptimeEntity?.state || uptimeFromMetrics;
-    if (!uptimeVal && !uptimeEntity) return html``;
-
-    const isUnavailable =
-      !uptimeVal || this._isEntityUnavailable(uptimeEntity)
-        ? uptimeFromMetrics
-          ? false
-          : true
-        : false;
+    const uptimeVal = uptimeFromMetrics;
+    if (!uptimeVal) return html``;
 
     const displayUptime = () => {
-      if (!uptimeVal) return '—';
       const secs = Number(uptimeVal);
       if (!isNaN(secs) && secs > 0) return formatUptime(secs);
       return uptimeVal;
@@ -499,15 +487,6 @@ export class LlmServerCard extends LitElement {
     return html`<div class="service-uptime">
       <ha-icon icon="mdi:clock-outline"></ha-icon>
       <span>${displayUptime()}</span>
-      ${
-        isUnavailable
-          ? html`<ha-icon
-              class="entity-warning"
-              icon="mdi:alert-circle-outline"
-              title="Entity unavailable"
-            ></ha-icon>`
-          : ''
-      }
     </div>`;
   }
 
