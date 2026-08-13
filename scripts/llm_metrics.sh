@@ -2,13 +2,20 @@
 # Returns AI backend metrics (vLLM, SGLang, or ds4-server) in HA-compatible JSON:
 #   {"running":N,"waiting":N,"ttft":N,"itl":N,"tokens":N,"ctx":N,"model":"...","uptime":N,"status":"healthy"}
 # Pure shell — no Python, no broken awk gsub
-# Usage: llm_metrics.sh <port> [model_name] [docker_container_name]
+# Usage: llm_metrics.sh <port> [model_name] [docker_container_name] [model_dir]
 #   docker_container_name: optional, enables Docker health-based status detection
-#   If provided, status is derived from Docker state/health, not just curl exit code
+#   model_dir: optional, path to model directory for PID file (defaults to /home/jonthekiller/docker/models/${MODEL}/)
+#
+# Status values (matching user's status script):
+#   "starting"   — PID file exists with live process, or Docker health=starting/unhealthy
+#   "healthy"    — Docker container running and healthy (or no healthcheck)
+#   "stopped"    — Docker container not found or not running
+#   "unhealthy"  — Docker healthcheck reports error
 
 PORT=${1:-10002}
 MODEL=${2:-}
 CONTAINER=${3:-}
+MODEL_DIR=${4:-/home/jonthekiller/docker/models/${MODEL}/}
 
 SSH="ssh -i /config/ssh_ai_server -o StrictHostKeyChecking=no -o ConnectTimeout=3 USER@AI-SERVER-HOST"
 
@@ -19,7 +26,7 @@ detect_status() {
   # If container name provided, use Docker-based status
   if [ -n "$CONTAINER" ]; then
     # Check PID file first (starting)
-    local pidfile="/home/jonthekiller/docker/models/${MODEL}/.vllm.pid"
+    local pidfile="${MODEL_DIR}.vllm.pid"
     if [ -f "$pidfile" ]; then
       local pid
       pid=$(cat "$pidfile" 2>/dev/null || true)
@@ -27,24 +34,27 @@ detect_status() {
         echo "starting"
         return
       fi
+      # Stale PID file — remove it
+      $SSH "rm -f $pidfile" 2>/dev/null
     fi
 
-    # Check Docker container state
+    # Check Docker container existence and state
     local docker_state
     docker_state=$($SSH "docker inspect --format '{{.State.Status}}' $CONTAINER 2>/dev/null || echo 'not_found'")
-    if [ "$docker_state" = "running" ]; then
-      # Check health
-      local health
-      health=$($SSH "docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' $CONTAINER 2>/dev/null || echo 'error'")
-      case "$health" in
-        healthy) echo "healthy" ;;
-        starting|unhealthy) echo "starting" ;;
-        none) echo "healthy" ;;
-        *) echo "unhealthy" ;;
-      esac
-    else
+    if [ "$docker_state" != "running" ]; then
       echo "stopped"
+      return
     fi
+
+    # Container is running — check health
+    local health
+    health=$($SSH "docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' $CONTAINER 2>/dev/null || echo 'error'")
+    case "$health" in
+      healthy) echo "healthy" ;;
+      starting|unhealthy) echo "starting" ;;
+      none) echo "healthy" ;;
+      *) echo "unhealthy" ;;
+    esac
     return
   fi
 
@@ -52,7 +62,7 @@ detect_status() {
   if $SSH "curl -s --max-time 3 localhost:${port}/metrics" >/dev/null 2>&1; then
     echo "healthy"
   else
-    echo "unhealthy"
+    echo "stopped"
   fi
 }
 
