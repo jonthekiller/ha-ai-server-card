@@ -107,7 +107,7 @@ if echo "$RAW" | grep -q '^vllm:'; then
   ITL_SUM=$(extract_vllm '^vllm:request_time_per_output_token_seconds_sum{')
   ITL_COUNT=$(extract_vllm '^vllm:request_time_per_output_token_seconds_count{')
   # iteration_tokens_total is a histogram — use the max bucket (inf)
-  TOKENS=$(extract_vllm '^vllm:iteration_tokens_total_bucket{le="inf"}')
+  TOKENS=$(extract_vllm '^vllm:iteration_tokens_total_bucket{le=+Inf}')
 
   RUNNING=${RUNNING:-0}
   WAITING=${WAITING:-0}
