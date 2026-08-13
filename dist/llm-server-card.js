@@ -1387,7 +1387,7 @@ const cardStyles = i$4`
 const CARD_NAME = "llm-server-card";
 const EDITOR_NAME = "llm-server-card-editor";
 const DEFAULT_REFRESH_INTERVAL = 30;
-const CARD_VERSION = "2026-08-13-18:56:46";
+const CARD_VERSION = "2026-08-13-19:15:32";
 function getMetricColorClass(value) {
   if (value >= 90) return "critical";
   if (value >= 75) return "warning";
@@ -1953,6 +1953,13 @@ let LlmServerCardEditor = class extends HTMLElement {
   /* ── Tab: Basic ───────────────────────────── */
   _tabBasic(service, idx) {
     const container = document.createElement("div");
+    container.appendChild(
+      this._makeField(
+        "Service name",
+        service.name ?? "",
+        (v2) => this._setService(idx, "name", v2.trim() || `Service ${idx + 1}`)
+      )
+    );
     const styleLabel = document.createElement("div");
     styleLabel.className = "label";
     styleLabel.style.cssText = "margin-top:12px;margin-bottom:6px;";
@@ -1978,6 +1985,11 @@ let LlmServerCardEditor = class extends HTMLElement {
   /* ── Tab: Entities ────────────────────────── */
   _tabEntities(service, idx) {
     const container = document.createElement("div");
+    const hint = document.createElement("div");
+    hint.className = "label";
+    hint.style.marginBottom = "8px";
+    hint.textContent = "Entity IDs (leave blank if not needed)";
+    container.appendChild(hint);
     const perfLabel = document.createElement("div");
     perfLabel.className = "label";
     perfLabel.style.cssText = "margin-bottom:4px;margin-top:4px;";
@@ -1994,17 +2006,6 @@ let LlmServerCardEditor = class extends HTMLElement {
       )
     );
     container.appendChild(perfGrid);
-    const modelField = document.createElement("div");
-    modelField.className = "field";
-    modelField.style.marginTop = "8px";
-    modelField.appendChild(
-      this._makeField(
-        "Model name (leave blank to read from sensor)",
-        service.model ?? "",
-        (v2) => this._setService(idx, "model", v2)
-      )
-    );
-    container.appendChild(modelField);
     return container;
   }
   /* ── Tab: Actions ─────────────────────────── */
@@ -2555,8 +2556,7 @@ let LlmServerCard = class extends i$1 {
     const status = this._getServiceStatus(service);
     const icon = service.icon || getServiceIcon(service.name);
     const modelFromMetrics = service.metrics_entity ? this.hass?.states[service.metrics_entity]?.attributes?.model : void 0;
-    const modelOverride = service.model;
-    const model = options.show_model !== false ? modelOverride || modelFromMetrics : void 0;
+    const model = options.show_model !== false ? modelFromMetrics : void 0;
     const expanded = this._isServiceExpanded(service.name, !!options.compact);
     return b`
       <div class="service-card" style="--service-color: ${service.color || "var(--primary-color)"}">

@@ -551,6 +551,14 @@ export class LlmServerCardEditor extends HTMLElement {
   private _tabBasic(service: ServiceConfig, idx: number): HTMLDivElement {
     const container = document.createElement('div');
 
+    container.appendChild(
+      this._makeField(
+        'Service name',
+        service.name ?? '',
+        (v) => this._setService(idx, 'name', v.trim() || `Service ${idx + 1}`),
+      ),
+    );
+
     const styleLabel = document.createElement('div');
     styleLabel.className = 'label';
     styleLabel.style.cssText = 'margin-top:12px;margin-bottom:6px;';
@@ -581,6 +589,12 @@ export class LlmServerCardEditor extends HTMLElement {
   private _tabEntities(service: ServiceConfig, idx: number): HTMLDivElement {
     const container = document.createElement('div');
 
+    const hint = document.createElement('div');
+    hint.className = 'label';
+    hint.style.marginBottom = '8px';
+    hint.textContent = 'Entity IDs (leave blank if not needed)';
+    container.appendChild(hint);
+
     const perfLabel = document.createElement('div');
     perfLabel.className = 'label';
     perfLabel.style.cssText = 'margin-bottom:4px;margin-top:4px;';
@@ -598,18 +612,6 @@ export class LlmServerCardEditor extends HTMLElement {
       ),
     );
     container.appendChild(perfGrid);
-
-    const modelField = document.createElement('div');
-    modelField.className = 'field';
-    modelField.style.marginTop = '8px';
-    modelField.appendChild(
-      this._makeField(
-        'Model name (leave blank to read from sensor)',
-        (service as any).model ?? '',
-        (v) => this._setService(idx, 'model', v),
-      ),
-    );
-    container.appendChild(modelField);
 
     return container;
   }

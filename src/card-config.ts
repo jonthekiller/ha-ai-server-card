@@ -19,8 +19,6 @@ export interface CustomAction {
  */
 export interface ServiceConfig {
   name: string;
-  // Override model name (falls back to metrics_entity.attributes.model)
-  model?: string;
   // vLLM performance metrics (single JSON sensor) — also provides status, model, uptime
   metrics_entity?: string;
   // Actions (per-service)
