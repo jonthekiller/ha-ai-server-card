@@ -106,13 +106,15 @@ if echo "$RAW" | grep -q '^vllm:'; then
   TTFT_COUNT=$(extract_vllm '^vllm:time_to_first_token_seconds_count{')
   ITL_SUM=$(extract_vllm '^vllm:request_time_per_output_token_seconds_sum{')
   ITL_COUNT=$(extract_vllm '^vllm:request_time_per_output_token_seconds_count{')
-  # iteration_tokens_total is a histogram — use the max bucket (inf)
-  TOKENS=$(extract_vllm '^vllm:iteration_tokens_total_bucket{le=+Inf}')
+  ITER_SUM=$(extract_vllm '^vllm:iteration_tokens_total_sum{')
+  ITER_COUNT=$(extract_vllm '^vllm:iteration_tokens_total_count{')
+  GEN_TOKENS=$(extract_vllm '^vllm:generation_tokens_total{')
 
   RUNNING=${RUNNING:-0}
   WAITING=${WAITING:-0}
   TTFT_MS=0
   ITL_MS=0
+  TOKENS=0
   CTX=0
 
   if [ -n "$TTFT_COUNT" ] && [ "$TTFT_COUNT" != "0" ]; then
@@ -120,9 +122,14 @@ if echo "$RAW" | grep -q '^vllm:'; then
   fi
   if [ -n "$ITL_COUNT" ] && [ "$ITL_COUNT" != "0" ]; then
     ITL_MS=$(awk "BEGIN {printf \"%d\", $ITL_SUM / $ITL_COUNT * 1000}")
-    if [ "$ITL_MS" -gt 0 ]; then
-      CTX=$(awk "BEGIN {printf \"%d\", 1000 / $ITL_MS}")
-    fi
+  fi
+  # tokens = avg tokens per iteration (batch size) from histogram sum/count
+  if [ -n "$ITER_COUNT" ] && [ "$ITER_COUNT" != "0" ]; then
+    TOKENS=$(awk "BEGIN {printf \"%d\", $ITER_SUM / $ITER_COUNT}")
+  fi
+  # ctx = real throughput: total generation tokens / uptime
+  if [ -n "$GEN_TOKENS" ] && [ "$UPTIME" -gt 0 ]; then
+    CTX=$(awk "BEGIN {printf \"%d\", $GEN_TOKENS / $UPTIME}")
   fi
 
   STATUS=$(detect_status $PORT)
