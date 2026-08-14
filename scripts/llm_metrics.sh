@@ -17,7 +17,7 @@ MODEL=${2:-}
 CONTAINER=${3:-}
 MODEL_DIR=${4:-${MODEL}/}
 
-SSH="ssh -i /config/homeassistant.key -o StrictHostKeyChecking=no jonthekiller@192.168.1.100"
+SSH="ssh -i /config/ssh_ai_server -o StrictHostKeyChecking=no -o ConnectTimeout=3 USER@AI-SERVER-HOST"
 
 # ── Status detection ──────────────────────────────────────
 detect_status() {
