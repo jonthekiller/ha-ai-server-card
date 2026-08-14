@@ -392,7 +392,7 @@ export class LlmServerCard extends LitElement {
     const waiting = Number(attrs.waiting) || 0;
     const ttft = Number(attrs.ttft) || 0;
     const itl = Number(attrs.itl) || 0;
-    const tokens = Number(attrs.tokens) || 0;
+    const ctx = Number(attrs.ctx) || 0;
 
     const ttftPct = Math.min(100, (ttft / 8000) * 100);
     const ttftColor = getMetricColorClass(ttftPct);
@@ -425,7 +425,7 @@ export class LlmServerCard extends LitElement {
         <div class="perf-info">
           <ha-icon icon="mdi:speedometer"></ha-icon>
           <span class="perf-label">${this._messages.perf.tok_iter}</span>
-          <span class="perf-value">${tokens}</span>
+          <span class="perf-value">${ctx}</span>
         </div>
       `);
     }
