@@ -150,17 +150,21 @@ if echo "$RAW" | grep -q '^sglang:'; then
     UPTIME=$(( NOW - START_EPOCH ))
   fi
 
-  RUNNING=$(echo "$RAW" | grep 'sglang:num_running_reqs' | awk '{print $2}')
-  WAITING=$(echo "$RAW" | grep 'sglang:num_queue_reqs' | awk '{print $2}')
-  TTFT_SUM=$(echo "$RAW" | grep 'sglang:time_to_first_token_seconds_sum' | awk '{print $2}')
-  TTFT_COUNT=$(echo "$RAW" | grep 'sglang:time_to_first_token_seconds_count' | awk '{print $2}')
-  ITL_SUM=$(echo "$RAW" | grep 'sglang:time_per_output_token_seconds_sum' | awk '{print $2}')
-  ITL_COUNT=$(echo "$RAW" | grep 'sglang:time_per_output_token_seconds_count' | awk '{print $2}')
+  RUNNING=$(echo "$RAW" | grep '^sglang:num_running_reqs' | awk '{print $2}' | head -1)
+  WAITING=$(echo "$RAW" | grep '^sglang:num_queue_reqs' | awk '{print $2}' | head -1)
+  TTFT_SUM=$(echo "$RAW" | grep '^sglang:time_to_first_token_seconds_sum' | awk '{print $2}' | head -1)
+  TTFT_COUNT=$(echo "$RAW" | grep '^sglang:time_to_first_token_seconds_count' | awk '{print $2}' | head -1)
+  ITL_SUM=$(echo "$RAW" | grep '^sglang:inter_token_latency_seconds_sum' | awk '{print $2}' | head -1)
+  ITL_COUNT=$(echo "$RAW" | grep '^sglang:inter_token_latency_seconds_count' | awk '{print $2}' | head -1)
+  ITER_SUM=$(echo "$RAW" | grep '^sglang:generation_tokens_histogram_sum' | awk '{print $2}' | head -1)
+  ITER_COUNT=$(echo "$RAW" | grep '^sglang:generation_tokens_histogram_count' | awk '{print $2}' | head -1)
+  GEN_TOKENS=$(echo "$RAW" | grep '^sglang:generation_tokens_total' | awk '{s+=$2} END{print s}')
 
   RUNNING=${RUNNING:-0}
   WAITING=${WAITING:-0}
   TTFT_MS=0
   ITL_MS=0
+  TOKENS=0
   CTX=0
 
   if [ -n "$TTFT_COUNT" ] && [ "$TTFT_COUNT" != "0" ]; then
@@ -168,9 +172,12 @@ if echo "$RAW" | grep -q '^sglang:'; then
   fi
   if [ -n "$ITL_COUNT" ] && [ "$ITL_COUNT" != "0" ]; then
     ITL_MS=$(awk "BEGIN {printf \"%d\", $ITL_SUM / $ITL_COUNT * 1000}")
-    if [ "$ITL_MS" -gt 0 ]; then
-      CTX=$(awk "BEGIN {printf \"%d\", 1000 / $ITL_MS}")
-    fi
+  fi
+  if [ -n "$ITER_COUNT" ] && [ "$ITER_COUNT" != "0" ]; then
+    CTX=$(awk "BEGIN {printf \"%d\", $ITER_SUM / $ITER_COUNT}")
+  fi
+  if [ -n "$GEN_TOKENS" ] && [ "$UPTIME" -gt 0 ]; then
+    TOKENS=$(awk "BEGIN {printf \"%d\", $GEN_TOKENS / $UPTIME}")
   fi
 
   STATUS=$(detect_status $PORT)

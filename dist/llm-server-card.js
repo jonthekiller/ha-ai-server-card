@@ -1387,7 +1387,7 @@ const cardStyles = i$4`
 const CARD_NAME = "llm-server-card";
 const EDITOR_NAME = "llm-server-card-editor";
 const DEFAULT_REFRESH_INTERVAL = 30;
-const CARD_VERSION = "2026-08-13-20:36:23";
+const CARD_VERSION = "2026-08-14-18:54:03";
 function getMetricColorClass(value) {
   if (value >= 90) return "critical";
   if (value >= 75) return "warning";
@@ -2606,7 +2606,7 @@ let LlmServerCard = class extends i$1 {
     const waiting = Number(attrs.waiting) || 0;
     const ttft = Number(attrs.ttft) || 0;
     const itl = Number(attrs.itl) || 0;
-    const tokens = Number(attrs.tokens) || 0;
+    const ctx = Number(attrs.ctx) || 0;
     const ttftPct = Math.min(100, ttft / 8e3 * 100);
     const ttftColor = getMetricColorClass(ttftPct);
     const itlPct = Math.min(100, itl / 300 * 100);
@@ -2635,7 +2635,7 @@ let LlmServerCard = class extends i$1 {
         <div class="perf-info">
           <ha-icon icon="mdi:speedometer"></ha-icon>
           <span class="perf-label">${this._messages.perf.tok_iter}</span>
-          <span class="perf-value">${tokens}</span>
+          <span class="perf-value">${ctx}</span>
         </div>
       `);
     }
