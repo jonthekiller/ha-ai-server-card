@@ -71,12 +71,39 @@ detect_status() {
   fi
 }
 
-# ── Helper: extract value from vLLM metrics line ──────────
-# vLLM format: vllm:metric_name{labels} value
-# Returns the last line matching the pattern, extracts value after the closing brace
+# ── Helper: extract value from a Prometheus metric line (vLLM) ──
+# vLLM exposes "name value" (older versions) or "name{labels} value" (current
+# versions label every metric with model_name). Match "^name" followed by a
+# space, {, or end-of-line; return the sum of all matching series ($2).
 extract_vllm() {
-  local pattern=$1
-  echo "$RAW" | grep "$pattern" | tail -1 | sed 's/.*} //'
+  local name=$1
+  echo "$RAW" | grep -E "^${name}([ {]|$)" | awk '{s += $2} END {if (NR > 0 && s != "") print s}'
+}
+
+# ── Helper: live generation rate (tok/s) ──────────────────
+# Live rate = Δ(cumulative generation_tokens_total) / Δt between sensor polls.
+# State kept in /tmp/llm_metrics_<port>.state as "<epoch> <cumulative_tokens>".
+# Idle → 0. Counter reset (server restart) or stale state (>120s) → 0.
+# Usage: live_gen_tps <port> <current_total>
+live_gen_tps() {
+  local port=$1 cur=$2
+  local state="/tmp/llm_metrics_${port}.state"
+  local now ts prev_tok rate=0
+  now=$(date +%s)
+  if [ -n "$cur" ] && [ -f "$state" ]; then
+    read -r ts prev_tok < "$state"
+    if [ -n "$ts" ] && [ -n "$prev_tok" ]; then
+      rate=$(awk -v c="$cur" -v p="$prev_tok" -v n="$now" -v t="$ts" 'BEGIN {
+        dt = n - t
+        if (dt > 0 && dt <= 120 && c >= p) printf "%d", int((c - p) / dt)
+        else printf "0"
+      }')
+    fi
+  fi
+  if [ -n "$cur" ]; then
+    echo "${now} ${cur}" > "$state"
+  fi
+  echo "$rate"
 }
 
 # ── Health check ──────────────────────────────────────────
@@ -100,15 +127,21 @@ if echo "$RAW" | grep -q '^vllm:'; then
     UPTIME=$(( NOW - START_EPOCH ))
   fi
 
-  RUNNING=$(extract_vllm '^vllm:num_requests_running{')
-  WAITING=$(extract_vllm '^vllm:num_requests_waiting{')
-  TTFT_SUM=$(extract_vllm '^vllm:time_to_first_token_seconds_sum{')
-  TTFT_COUNT=$(extract_vllm '^vllm:time_to_first_token_seconds_count{')
-  ITL_SUM=$(extract_vllm '^vllm:request_time_per_output_token_seconds_sum{')
-  ITL_COUNT=$(extract_vllm '^vllm:request_time_per_output_token_seconds_count{')
-  ITER_SUM=$(extract_vllm '^vllm:iteration_tokens_total_sum{')
-  ITER_COUNT=$(extract_vllm '^vllm:iteration_tokens_total_count{')
-  GEN_TOKENS=$(extract_vllm '^vllm:generation_tokens_total{')
+  RUNNING=$(extract_vllm 'vllm:num_requests_running')
+  WAITING=$(extract_vllm 'vllm:num_requests_waiting')
+  TTFT_SUM=$(extract_vllm 'vllm:time_to_first_token_seconds_sum')
+  TTFT_COUNT=$(extract_vllm 'vllm:time_to_first_token_seconds_count')
+  # ITL: prefer inter_token_latency_seconds (current), fall back to the
+  # legacy request_time_per_output_token_seconds
+  ITL_SUM=$(extract_vllm 'vllm:inter_token_latency_seconds_sum')
+  ITL_COUNT=$(extract_vllm 'vllm:inter_token_latency_seconds_count')
+  if [ -z "$ITL_SUM" ]; then
+    ITL_SUM=$(extract_vllm 'vllm:request_time_per_output_token_seconds_sum')
+    ITL_COUNT=$(extract_vllm 'vllm:request_time_per_output_token_seconds_count')
+  fi
+  ITER_SUM=$(extract_vllm 'vllm:iteration_tokens_total_sum')
+  ITER_COUNT=$(extract_vllm 'vllm:iteration_tokens_total_count')
+  GEN_TOKENS=$(extract_vllm 'vllm:generation_tokens_total')
 
   RUNNING=${RUNNING:-0}
   WAITING=${WAITING:-0}
@@ -127,10 +160,8 @@ if echo "$RAW" | grep -q '^vllm:'; then
   if [ -n "$ITER_COUNT" ] && [ "$ITER_COUNT" != "0" ]; then
     TOKENS=$(awk "BEGIN {printf \"%d\", $ITER_SUM / $ITER_COUNT}")
   fi
-  # ctx = real throughput: total generation tokens / uptime
-  if [ -n "$GEN_TOKENS" ] && [ "$UPTIME" -gt 0 ]; then
-    CTX=$(awk "BEGIN {printf \"%d\", $GEN_TOKENS / $UPTIME}")
-  fi
+  # ctx = live generation tok/s (Δ total generation tokens between polls, 0 when idle)
+  CTX=$(live_gen_tps "$PORT" "$GEN_TOKENS")
 
   STATUS=$(detect_status $PORT)
   echo "{\"running\":${RUNNING},\"waiting\":${WAITING},\"ttft\":${TTFT_MS},\"itl\":${ITL_MS},\"tokens\":${TOKENS:-0},\"ctx\":${CTX},\"model\":\"${CLEAN_MODEL}\",\"uptime\":${UPTIME},\"status\":\"${STATUS}\"}"
@@ -173,15 +204,15 @@ if echo "$RAW" | grep -q '^sglang:'; then
   if [ -n "$ITL_COUNT" ] && [ "$ITL_COUNT" != "0" ]; then
     ITL_MS=$(awk "BEGIN {printf \"%d\", $ITL_SUM / $ITL_COUNT * 1000}")
   fi
+  # tokens = avg generated tokens per request since startup (histogram sum/count)
   if [ -n "$ITER_COUNT" ] && [ "$ITER_COUNT" != "0" ]; then
-    CTX=$(awk "BEGIN {printf \"%d\", $ITER_SUM / $ITER_COUNT}")
+    TOKENS=$(awk "BEGIN {printf \"%d\", $ITER_SUM / $ITER_COUNT}")
   fi
-  if [ -n "$GEN_TOKENS" ] && [ "$UPTIME" -gt 0 ]; then
-    TOKENS=$(awk "BEGIN {printf \"%d\", $GEN_TOKENS / $UPTIME}")
-  fi
+  # ctx = live generation tok/s (Δ total generation tokens between polls, 0 when idle)
+  CTX=$(live_gen_tps "$PORT" "$GEN_TOKENS")
 
   STATUS=$(detect_status $PORT)
-  echo "{\"running\":${RUNNING},\"waiting\":${WAITING},\"ttft\":${TTFT_MS},\"itl\":${ITL_MS},\"tokens\":0,\"ctx\":${CTX},\"model\":\"${CLEAN_MODEL}\",\"uptime\":${UPTIME},\"status\":\"${STATUS}\"}"
+  echo "{\"running\":${RUNNING},\"waiting\":${WAITING},\"ttft\":${TTFT_MS},\"itl\":${ITL_MS},\"tokens\":${TOKENS:-0},\"ctx\":${CTX},\"model\":\"${CLEAN_MODEL}\",\"uptime\":${UPTIME},\"status\":\"${STATUS}\"}"
   exit 0
 fi
 
@@ -190,26 +221,23 @@ if echo "$RAW" | grep -q '^ds4_'; then
   DS_MODEL=$($SSH "curl -s --max-time 3 localhost:${PORT}/v1/models" 2>/dev/null | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
   CLEAN_MODEL=$(echo "${DS_MODEL:-unknown}" | sed 's/\\/\\\\/g; s/"/\\"/g')
 
-  DS_START=$(echo "$RAW" | grep '^process_start_time_seconds' | awk '{print $2}')
-  DS_NOW=$(date +%s)
-  DS_UPTIME=0
-  if [ -n "$DS_START" ]; then
-    DS_EPOCH=$(echo "$DS_START" | awk '{printf "%d", $1}')
-    DS_UPTIME=$(( DS_NOW - DS_EPOCH ))
-  fi
-
-  DS_RUNNING=$(echo "$RAW" | grep '^ds4_requests_inflight' | awk '{print $2}')
-  DS_DECODE=$(echo "$RAW" | grep '^ds4_decode_tok_s' | awk '{print $2}')
-  DS_PER_STEP=$(echo "$RAW" | grep '^ds4_tok_per_step' | awk '{print $2}')
+  DS_UPTIME=$(echo "$RAW" | grep -E '^ds4_uptime_seconds([ {]|$)' | awk '{s += $2} END {if (NR > 0 && s != "") printf "%d", s}')
+  DS_RUNNING=$(echo "$RAW" | grep -E '^ds4_requests_inflight([ {]|$)' | awk '{s += $2} END {if (NR > 0 && s != "") print s}')
+  # Live rate from the cumulative decoded-tokens counter (idle → 0)
+  DS_DECODED=$(echo "$RAW" | grep -E '^ds4_tokens_decoded_total([ {]|$)' | awk '{s += $2} END {if (NR > 0 && s != "") print s}')
+  # ~60s window gauges: only trustworthy while a request is in flight
+  DS_DECODE=$(echo "$RAW" | grep -E '^ds4_decode_tok_s([ {]|$)' | awk '{s += $2} END {if (NR > 0 && s != "") print s}')
+  DS_PER_STEP=$(echo "$RAW" | grep -E '^ds4_tok_per_step([ {]|$)' | awk '{s += $2} END {if (NR > 0 && s != "") print s}')
 
   DS_RUNNING=${DS_RUNNING:-0}
   ITL_MS=0
-  if [ -n "$DS_DECODE" ] && [ "$DS_DECODE" != "0" ]; then
-    ITL_MS=$(( 1000 / DS_DECODE ))
+  if [ "$(awk -v r="${DS_RUNNING:-0}" 'BEGIN {print (r > 0) ? 1 : 0}')" = "1" ] && [ -n "$DS_DECODE" ]; then
+    ITL_MS=$(awk -v d="$DS_DECODE" 'BEGIN {if (d > 0) printf "%d", 1000 / d; else print 0}')
   fi
+  CTX=$(live_gen_tps "$PORT" "$DS_DECODED")
 
   STATUS=$(detect_status $PORT)
-  echo "{\"running\":${DS_RUNNING},\"waiting\":0,\"ttft\":0,\"itl\":${ITL_MS},\"tokens\":${DS_PER_STEP:-0},\"ctx\":0,\"model\":\"${CLEAN_MODEL}\",\"uptime\":${DS_UPTIME},\"status\":\"${STATUS}\"}"
+  echo "{\"running\":${DS_RUNNING},\"waiting\":0,\"ttft\":0,\"itl\":${ITL_MS},\"tokens\":${DS_PER_STEP:-0},\"ctx\":${CTX},\"model\":\"${CLEAN_MODEL}\",\"uptime\":${DS_UPTIME:-0},\"status\":\"${STATUS}\"}"
   exit 0
 fi
 
