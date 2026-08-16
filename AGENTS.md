@@ -90,7 +90,8 @@ PATH="/tmp/node-v22.21.0-linux-x64/bin:$PATH" /tmp/node-v22.21.0-linux-x64/bin/n
 - **SSH deploy**: `hassio@192.168.1.181` **port `22`** (NOT 2222 — 2222 was a stale/wrong config and the key `~/.ssh/ha_hermes` is rejected there), key `~/.ssh/ha_hermes`. File: `dist/llm-server-card.js` → `remote:/config/www/community/ha-ai-server-card/llm-server-card.js`. Verify with `md5sum` after deploy (matches local).
 
 ### Remote Git
-- **Gitea server**: `https://jonthekiller.synology.me:3002/jonthekiller/ha-ai-server-card.git`
+- **Gitea (SSH)**: `git@gitea:jonthekiller/ha-ai-server-card.git`
+- **SSH config**: alias `gitea` dans `~/.ssh/config` (HostName 192.168.1.181, port **2222**, user `git`, key `~/.ssh/gitea` — clé enregistrée sur le compte Gitea, title "ha-workspace")
 - HACS does NOT support Gitea (GitHub only). Manual install required.
 
 ### Performance Metrics (vLLM)
@@ -194,8 +195,8 @@ cat dist/jdownloader-card.js | ssh hassio@192.168.1.181 "sudo tee /config/www/co
 Redemarrage HA necessaire pour charger l'integration Python.
 
 ### Remote Git
-- **Gitea**: `git@jonthekiller.synology.me:jonthekiller/ha-jdownloader-card.git`
-- **SSH config**: `~/.ssh/config` (port 2222, key `id_ed25519`)
+- **Gitea (SSH)**: `git@gitea:jonthekiller/ha-jdownloader-card.git`
+- **SSH config**: alias `gitea` dans `~/.ssh/config` (HostName 192.168.1.181, port **2222**, user `git`, key `~/.ssh/gitea` — clé permanente enregistrée sur le compte Gitea, title "ha-workspace")
 - **Branch**: `main`
 
 ---
