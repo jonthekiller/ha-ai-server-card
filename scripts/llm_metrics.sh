@@ -6,7 +6,7 @@
 # Pure shell — no Python, no broken awk gsub
 # Usage: llm_metrics.sh <port> [model_name] [docker_container_name] [model_dir]
 #   docker_container_name: optional, enables Docker health-based status detection
-#   model_dir: optional, path to model directory for PID file (defaults to /home/jonthekiller/docker/models/${MODEL}/)
+#   model_dir: optional, path to model directory for PID file (defaults to ${MODEL}/)
 #
 # Status values (matching user's status script):
 #   "starting"   — PID file exists with live process, or Docker health=starting/unhealthy
