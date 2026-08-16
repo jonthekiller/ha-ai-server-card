@@ -1,4 +1,5 @@
 import { ServiceStatus } from './types';
+import { html, TemplateResult } from 'lit';
 
 /**
  * Format a percentage value with color class
@@ -75,4 +76,65 @@ export function formatUptime(seconds: number): string {
   if (days > 0) return `${days}d ${hours}h ${minutes}m`;
   if (hours > 0) return `${hours}h ${minutes}m`;
   return `${minutes}m`;
+}
+
+/**
+ * Lightweight log-line syntax highlighter (no external dependency).
+ * Recognizes: timestamps, log levels, URLs, JSON keys/strings, numbers and
+ * common error keywords. All content is emitted as lit text nodes, so log
+ * output can never inject HTML.
+ */
+const LOG_TOKEN_RE = new RegExp(
+  [
+    // ISO-ish timestamp: 2026-08-16T12:00:00.123Z / 2026-08-16 12:00:00
+    '(\\d{4}[/-]\\d{2}[/-]\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}(?:[.,]\\d{1,6})?(?:Z|[+-]\\d{2}:?\\d{2})?)',
+    // bracketed time: [12:00:00.123]
+    '|(\\[\\d{2}:\\d{2}:\\d{2}(?:[.,]\\d{1,6})?\\])',
+    // log level word
+    '|\\b(ERROR|FATAL|CRITICAL|SEVERE|WARNING|WARN|INFO|DEBUG|TRACE)\\b',
+    // URL
+    '|(https?://[^\\s"\'`)+,;)]+)',
+    // JSON key: "key":
+    '|("(?:\\\\.|[^"\\\\])*"(?=\\s*:))',
+    // other quoted string
+    '|("(?:\\\\.|[^"\\\\])*")',
+    // number
+    '|(\\d+(?:\\.\\d+)*)',
+    // common error keywords
+    '|\\b(traceback|exception|refused|denied|killed|segfault)\\b|(time[d]?\\s*out(?:ed)?)',
+  ].join(''),
+  'gi',
+);
+
+
+
+function _levelClass(level: string): string {
+  return `log-lvl log-lvl-${level.toLowerCase().replace('ing', '')}`;
+}
+
+export function highlightLogLine(line: string): TemplateResult {
+  if (!line) return html` `;
+  const parts: TemplateResult[] = [];
+  LOG_TOKEN_RE.lastIndex = 0;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  let guard = 0;
+  while ((match = LOG_TOKEN_RE.exec(line)) !== null) {
+    if (match.index > last) {
+      parts.push(html`${line.slice(last, match.index)}`);
+    }
+    let cls = 'log-num';
+    if (match[1] || match[2]) cls = 'log-ts';
+    else if (match[3]) cls = _levelClass(match[3]);
+    else if (match[4]) cls = 'log-url';
+    else if (match[5]) cls = 'log-key';
+    else if (match[6]) cls = 'log-str';
+    else if (match[8] || match[9]) cls = 'log-err';
+    parts.push(html`<span class="${cls}">${match[0]}</span>`);
+    last = match.index + match[0].length;
+    // safety valve for pathological lines
+    if (++guard > 300) break;
+  }
+  if (last < line.length) parts.push(html`${line.slice(last)}`);
+  return html`${parts}`;
 }

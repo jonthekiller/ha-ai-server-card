@@ -874,8 +874,112 @@ export const cardStyles = css`
     animation: spin 1s linear infinite;
   }
 
+  .log-modal-btn[active] {
+    background: color-mix(in srgb, var(--primary-color, #03a9f4) 25%, transparent);
+    color: var(--primary-color, #03a9f4);
+  }
+
+  .log-modal-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--divider-color, rgba(0, 0, 0, 0.2));
+    flex-shrink: 0;
+  }
+
+  .log-filter-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    max-width: 420px;
+  }
+
+  .log-filter-wrap > ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
+    color: var(--secondary-text-color, #aaa);
+  }
+
+  .log-filter {
+    width: 100%;
+    min-width: 0;
+    padding: 6px 26px 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--divider-color, rgba(0, 0, 0, 0.2));
+    background: color-mix(in srgb, var(--primary-text-color, #fff) 6%, transparent);
+    color: var(--primary-text-color, #fff);
+    font-family: inherit;
+    font-size: 0.78rem;
+    outline: none;
+    transition: border-color 0.2s ease;
+  }
+
+  .log-filter::placeholder {
+    color: var(--secondary-text-color, #aaa);
+    opacity: 0.8;
+  }
+
+  .log-filter:focus {
+    border-color: var(--primary-color, #03a9f4);
+  }
+
+  .log-filter:disabled {
+    opacity: 0.4;
+  }
+
+  .log-filter-clear {
+    position: absolute;
+    right: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--secondary-text-color, #aaa);
+    cursor: pointer;
+  }
+
+  .log-filter-clear:hover {
+    color: var(--primary-text-color, #fff);
+  }
+
+  .log-modal-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .log-count {
+    font-size: 0.72rem;
+    font-family: var(--font-family-monospace, 'SFMono-Regular', Consolas, monospace);
+    color: var(--secondary-text-color, #aaa);
+    white-space: nowrap;
+  }
+
   .log-modal-body {
     flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .log-scroll {
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
     padding: 12px 16px 16px;
   }
@@ -890,6 +994,55 @@ export const cardStyles = css`
     white-space: pre-wrap;
     word-break: break-word;
     background: transparent;
+  }
+
+  /* Log token highlighting */
+  .log-ts {
+    color: #7d8590;
+  }
+
+  .log-lvl {
+    font-weight: 600;
+  }
+
+  .log-lvl-error,
+  .log-lvl-fatal,
+  .log-lvl-critical,
+  .log-lvl-severe {
+    color: #f85149;
+  }
+
+  .log-lvl-warn {
+    color: #e3b341;
+  }
+
+  .log-lvl-info {
+    color: #58a6ff;
+  }
+
+  .log-lvl-debug,
+  .log-lvl-trace {
+    color: #8b949e;
+  }
+
+  .log-url {
+    color: #58a6ff;
+  }
+
+  .log-key {
+    color: #7ee0e2;
+  }
+
+  .log-str {
+    color: #95d5a5;
+  }
+
+  .log-num {
+    color: #d2b48c;
+  }
+
+  .log-err {
+    color: #f85149;
   }
 
   .log-modal-loading {

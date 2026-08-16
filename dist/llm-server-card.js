@@ -1488,8 +1488,112 @@ const cardStyles = i$4`
     animation: spin 1s linear infinite;
   }
 
+  .log-modal-btn[active] {
+    background: color-mix(in srgb, var(--primary-color, #03a9f4) 25%, transparent);
+    color: var(--primary-color, #03a9f4);
+  }
+
+  .log-modal-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--divider-color, rgba(0, 0, 0, 0.2));
+    flex-shrink: 0;
+  }
+
+  .log-filter-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    max-width: 420px;
+  }
+
+  .log-filter-wrap > ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
+    color: var(--secondary-text-color, #aaa);
+  }
+
+  .log-filter {
+    width: 100%;
+    min-width: 0;
+    padding: 6px 26px 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--divider-color, rgba(0, 0, 0, 0.2));
+    background: color-mix(in srgb, var(--primary-text-color, #fff) 6%, transparent);
+    color: var(--primary-text-color, #fff);
+    font-family: inherit;
+    font-size: 0.78rem;
+    outline: none;
+    transition: border-color 0.2s ease;
+  }
+
+  .log-filter::placeholder {
+    color: var(--secondary-text-color, #aaa);
+    opacity: 0.8;
+  }
+
+  .log-filter:focus {
+    border-color: var(--primary-color, #03a9f4);
+  }
+
+  .log-filter:disabled {
+    opacity: 0.4;
+  }
+
+  .log-filter-clear {
+    position: absolute;
+    right: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--secondary-text-color, #aaa);
+    cursor: pointer;
+  }
+
+  .log-filter-clear:hover {
+    color: var(--primary-text-color, #fff);
+  }
+
+  .log-modal-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .log-count {
+    font-size: 0.72rem;
+    font-family: var(--font-family-monospace, 'SFMono-Regular', Consolas, monospace);
+    color: var(--secondary-text-color, #aaa);
+    white-space: nowrap;
+  }
+
   .log-modal-body {
     flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .log-scroll {
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
     padding: 12px 16px 16px;
   }
@@ -1504,6 +1608,55 @@ const cardStyles = i$4`
     white-space: pre-wrap;
     word-break: break-word;
     background: transparent;
+  }
+
+  /* Log token highlighting */
+  .log-ts {
+    color: #7d8590;
+  }
+
+  .log-lvl {
+    font-weight: 600;
+  }
+
+  .log-lvl-error,
+  .log-lvl-fatal,
+  .log-lvl-critical,
+  .log-lvl-severe {
+    color: #f85149;
+  }
+
+  .log-lvl-warn {
+    color: #e3b341;
+  }
+
+  .log-lvl-info {
+    color: #58a6ff;
+  }
+
+  .log-lvl-debug,
+  .log-lvl-trace {
+    color: #8b949e;
+  }
+
+  .log-url {
+    color: #58a6ff;
+  }
+
+  .log-key {
+    color: #7ee0e2;
+  }
+
+  .log-str {
+    color: #95d5a5;
+  }
+
+  .log-num {
+    color: #d2b48c;
+  }
+
+  .log-err {
+    color: #f85149;
   }
 
   .log-modal-loading {
@@ -1563,7 +1716,7 @@ const cardStyles = i$4`
 const CARD_NAME = "llm-server-card";
 const EDITOR_NAME = "llm-server-card-editor";
 const DEFAULT_REFRESH_INTERVAL = 30;
-const CARD_VERSION = "2026-08-16-21:07:14";
+const CARD_VERSION = "2026-08-16-22:05:31";
 function getMetricColorClass(value) {
   if (value >= 90) return "critical";
   if (value >= 75) return "warning";
@@ -1592,6 +1745,55 @@ function formatUptime(seconds) {
   if (days > 0) return `${days}d ${hours}h ${minutes}m`;
   if (hours > 0) return `${hours}h ${minutes}m`;
   return `${minutes}m`;
+}
+const LOG_TOKEN_RE = new RegExp(
+  [
+    // ISO-ish timestamp: 2026-08-16T12:00:00.123Z / 2026-08-16 12:00:00
+    "(\\d{4}[/-]\\d{2}[/-]\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}(?:[.,]\\d{1,6})?(?:Z|[+-]\\d{2}:?\\d{2})?)",
+    // bracketed time: [12:00:00.123]
+    "|(\\[\\d{2}:\\d{2}:\\d{2}(?:[.,]\\d{1,6})?\\])",
+    // log level word
+    "|\\b(ERROR|FATAL|CRITICAL|SEVERE|WARNING|WARN|INFO|DEBUG|TRACE)\\b",
+    // URL
+    "|(https?://[^\\s\"'`)+,;)]+)",
+    // JSON key: "key":
+    '|("(?:\\\\.|[^"\\\\])*"(?=\\s*:))',
+    // other quoted string
+    '|("(?:\\\\.|[^"\\\\])*")',
+    // number
+    "|(\\d+(?:\\.\\d+)*)",
+    // common error keywords
+    "|\\b(traceback|exception|refused|denied|killed|segfault)\\b|(time[d]?\\s*out(?:ed)?)"
+  ].join(""),
+  "gi"
+);
+function _levelClass(level) {
+  return `log-lvl log-lvl-${level.toLowerCase().replace("ing", "")}`;
+}
+function highlightLogLine(line) {
+  if (!line) return b` `;
+  const parts = [];
+  LOG_TOKEN_RE.lastIndex = 0;
+  let last = 0;
+  let match;
+  let guard = 0;
+  while ((match = LOG_TOKEN_RE.exec(line)) !== null) {
+    if (match.index > last) {
+      parts.push(b`${line.slice(last, match.index)}`);
+    }
+    let cls = "log-num";
+    if (match[1] || match[2]) cls = "log-ts";
+    else if (match[3]) cls = _levelClass(match[3]);
+    else if (match[4]) cls = "log-url";
+    else if (match[5]) cls = "log-key";
+    else if (match[6]) cls = "log-str";
+    else if (match[8] || match[9]) cls = "log-err";
+    parts.push(b`<span class="${cls}">${match[0]}</span>`);
+    last = match.index + match[0].length;
+    if (++guard > 300) break;
+  }
+  if (last < line.length) parts.push(b`${line.slice(last)}`);
+  return b`${parts}`;
 }
 const translations = {
   en: {
@@ -1641,7 +1843,11 @@ const translations = {
       empty: "No log output",
       refresh: "Refresh",
       close: "Close",
-      not_installed: 'Logs unavailable — install the "ai_server" HA integration and restart HA to enable the log viewer.'
+      not_installed: 'Logs unavailable — install the "ai_server" HA integration and restart HA to enable the log viewer.',
+      filter_placeholder: "Filter lines…",
+      no_matches: "No lines match this filter",
+      newest_first: "Newest first",
+      oldest_first: "Oldest first"
     }
   },
   fr: {
@@ -1691,7 +1897,11 @@ const translations = {
       empty: "Aucune sortie log",
       refresh: "Actualiser",
       close: "Fermer",
-      not_installed: "Logs indisponibles — installez l’intégration HA « ai_server » puis redémarrez HA pour activer le viewer."
+      not_installed: "Logs indisponibles — installez l’intégration HA « ai_server » puis redémarrez HA pour activer le viewer.",
+      filter_placeholder: "Filtrer les lignes…",
+      no_matches: "Aucune ligne ne correspond au filtre",
+      newest_first: "Récents d’abord",
+      oldest_first: "Anciens d’abord"
     }
   }
 };
@@ -3150,7 +3360,9 @@ let LlmServerCard = class extends i$1 {
     this._logModal = {
       target: service.logs_target,
       serviceName: service.name,
-      loading: true
+      loading: true,
+      filter: "",
+      reversed: false
     };
     this.requestUpdate();
     void this._fetchLogs();
@@ -3184,7 +3396,36 @@ let LlmServerCard = class extends i$1 {
       const error = /unknown command|not found|unknown service/i.test(msg) ? formatMessage(this._messages, "log_modal", "not_installed") : msg;
       this._logModal = { ...this._logModal, loading: false, logs: void 0, error };
     }
+    this._resetLogScroll();
     this.requestUpdate();
+  }
+  _setLogFilter(value) {
+    const m2 = this._logModal;
+    if (!m2) return;
+    this._logModal = { ...m2, filter: value };
+    this._resetLogScroll();
+  }
+  _toggleLogReverse() {
+    const m2 = this._logModal;
+    if (!m2) return;
+    this._logModal = { ...m2, reversed: !m2.reversed };
+    this._resetLogScroll();
+  }
+  _resetLogScroll() {
+    void this.updateComplete.then(() => {
+      this.shadowRoot?.querySelector(".log-scroll")?.scrollTo({ top: 0 });
+    });
+  }
+  /** Split logs into lines, apply the client-side filter and optional reversal. */
+  _logLines(logs) {
+    const filter = (this._logModal?.filter ?? "").trim().toLowerCase();
+    const all = logs.split("\n");
+    const lines = filter ? all.filter((l2) => l2.toLowerCase().includes(filter)) : all;
+    return {
+      shown: this._logModal?.reversed ? lines.slice().reverse() : lines,
+      total: all.length,
+      filtered: filter !== ""
+    };
   }
   _closeLogs() {
     this._logFetchSeq++;
@@ -3193,6 +3434,9 @@ let LlmServerCard = class extends i$1 {
   }
   _renderLogModal() {
     const m2 = this._logModal;
+    const mts = this._messages.log_modal;
+    const lines = m2.logs ? this._logLines(m2.logs) : void 0;
+    const canView = !!m2.logs && !m2.loading;
     return b`
       <div
         class="log-modal"
@@ -3217,11 +3461,41 @@ let LlmServerCard = class extends i$1 {
                 @click=${() => this._fetchLogs()}
               >
                 <ha-icon icon="mdi:refresh" class=${e({ spinning: m2.loading })}></ha-icon>
-                <span>${this._messages.log_modal.refresh}</span>
+                <span>${mts.refresh}</span>
               </button>
               <button class="log-modal-btn" @click=${() => this._closeLogs()}>
                 <ha-icon icon="mdi:close"></ha-icon>
-                <span>${this._messages.log_modal.close}</span>
+                <span>${mts.close}</span>
+              </button>
+            </div>
+          </div>
+          <div class="log-modal-toolbar">
+            <div class="log-filter-wrap">
+              <ha-icon icon="mdi:magnify"></ha-icon>
+              <input
+                class="log-filter"
+                type="text"
+                placeholder=${mts.filter_placeholder}
+                value=${m2.filter}
+                ?disabled=${!canView}
+                @input=${(e2) => this._setLogFilter(e2.target.value)}
+              />
+              ${m2.filter ? b`<button class="log-filter-clear" @click=${() => this._setLogFilter("")}
+                    ><ha-icon icon="mdi:close-circle"></ha-icon></button>` : ""}
+            </div>
+            <div class="log-modal-tools">
+              ${canView && lines ? b`<span class="log-count"
+                    >${lines.filtered ? `${lines.shown.length}/${lines.total}` : lines.total}</span
+                  >` : ""}
+              <button
+                class="log-modal-btn"
+                ?active=${m2.reversed}
+                ?disabled=${!canView}
+                title=${m2.reversed ? mts.oldest_first : mts.newest_first}
+                @click=${() => this._toggleLogReverse()}
+              >
+                <ha-icon icon="mdi:swap-vertical"></ha-icon>
+                <span>${m2.reversed ? mts.oldest_first : mts.newest_first}</span>
               </button>
             </div>
           </div>
@@ -3230,13 +3504,20 @@ let LlmServerCard = class extends i$1 {
                   <ha-icon icon="mdi:alert-circle"></ha-icon>
                   <span>${m2.error}</span>
                 </div>` : ""}
-            ${m2.loading ? b`<div class="log-modal-loading">
-                  <div class="loading-spinner"></div>
-                  <span>${this._messages.log_modal.loading}</span>
-                </div>` : m2.logs ? b`<pre class="log-modal-content">${m2.logs}</pre>` : b`<div class="log-modal-empty">
-                    <ha-icon icon="mdi:file-cancel-outline"></ha-icon>
-                    <span>${m2.error ?? this._messages.log_modal.empty}</span>
-                  </div>`}
+            <div class="log-scroll">
+              ${m2.loading ? b`<div class="log-modal-loading">
+                    <div class="loading-spinner"></div>
+                    <span>${mts.loading}</span>
+                  </div>` : m2.logs && lines ? lines.shown.length ? b`<pre class="log-modal-content"
+                          >${lines.shown.map((line) => [highlightLogLine(line), "\n"])}</pre
+                        >` : b`<div class="log-modal-empty">
+                        <ha-icon icon="mdi:magnify-scope-remove"></ha-icon>
+                        <span>${mts.no_matches}</span>
+                      </div>` : b`<div class="log-modal-empty">
+                      <ha-icon icon="mdi:file-cancel-outline"></ha-icon>
+                      <span>${m2.error ?? mts.empty}</span>
+                    </div>`}
+            </div>
           </div>
         </div>
       </div>

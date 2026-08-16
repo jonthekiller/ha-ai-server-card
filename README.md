@@ -21,7 +21,7 @@ A custom Home Assistant Lovelace card for managing AI inference servers. Monitor
 - **Last Updated** — Relative "last update" timestamp in the header
 - **Host Custom Actions** — Add arbitrary buttons (with icons) that call any HA service, rendered at the server level
 - **Service Controls** — Start, stop, restart with one click; buttons disabled during transitions
-- **Log Viewer** — On-demand container log viewer (full-width modal, fetch via the `ai_server` HA integration — nothing deployed on the LLM server)
+- **Log Viewer** — On-demand container log viewer (full-width modal, lightweight syntax highlighting, line filter, newest/oldest order — fetch via the `ai_server` HA integration, nothing deployed on the LLM server)
 - **Manual Refresh** — Force-refresh button to sync card with current HA state
 - **i18n** — French/English translations auto-detected from HA language (`hass.language`)
 - **Mushroom Style** — Clean, modern design matching the Mushroom card ecosystem
@@ -235,7 +235,7 @@ Edit the card directly from the HA dashboard UI:
 
 ## Log Viewer
 
-The **Logs** button fetches the container logs **on demand** and displays them in a full-width modal (loading spinner, refresh, `Esc` to close). Nothing is deployed on the LLM server — the fetch is a `docker logs --tail N` run over SSH from HA.
+The **Logs** button fetches the container logs **on demand** and displays them in a full-width modal (loading spinner, refresh, `Esc` to close). The viewer includes lightweight syntax highlighting (log levels, timestamps, URLs, JSON keys/strings, numbers, error keywords), a client-side line filter (case-insensitive substring, with match count) and a newest/oldest order toggle. Nothing is deployed on the LLM server — the fetch is a `docker logs --tail N` run over SSH from HA.
 
 The `logs_target` value is simply the **Docker container name** on the LLM server: adding a new model requires no script change.
 
@@ -267,6 +267,10 @@ Set `logs_target` to the Docker container name on each service (or in the visual
 **Note:** the modal shows an inline error if the integration isn't installed yet — install it and restart HA first.
 
 ## Changelog
+
+### v1.3.1
+- Log Viewer: lightweight syntax highlighting (levels, timestamps, URLs, JSON, numbers, error keywords — no external dependency), client-side line filter with match count, newest/oldest order toggle
+- Fix: `ai_server.get_logs` crashed with `'typing.TypeAliasType' object is not callable` — `ServiceResponse` is a PEP 695 alias in recent HA core and not callable, the handler now returns plain dicts
 
 ### v1.3.0
 - **Log Viewer** — on-demand container logs in a full-width modal (loading / refresh / `Esc`), fetched through the new `ai_server.get_logs` HA service (`hass.callWS` + `return_response`)

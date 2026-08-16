@@ -18,6 +18,7 @@ import {
   parseService,
   formatUptime,
   getMetricColorClass,
+  highlightLogLine,
 } from './helpers';
 import { translations, getLocale, formatMessage, TranslationMessages } from './translations';
 // Ensure editor custom element is registered and bundled
@@ -68,6 +69,8 @@ export class LlmServerCard extends LitElement {
     logs?: string;
     error?: string;
     loading: boolean;
+    filter: string;
+    reversed: boolean;
   };
   private _refreshInterval?: number;
   private _pendingStatuses = new Map<string, { status: ServiceStatus; timer: number }>();
@@ -677,6 +680,8 @@ export class LlmServerCard extends LitElement {
       target: service.logs_target,
       serviceName: service.name,
       loading: true,
+      filter: '',
+      reversed: false,
     };
     this.requestUpdate();
     void this._fetchLogs();
@@ -717,7 +722,40 @@ export class LlmServerCard extends LitElement {
           : msg;
       this._logModal = { ...this._logModal, loading: false, logs: undefined, error };
     }
+    this._resetLogScroll();
     this.requestUpdate();
+  }
+
+  private _setLogFilter(value: string): void {
+    const m = this._logModal;
+    if (!m) return;
+    this._logModal = { ...m, filter: value };
+    this._resetLogScroll();
+  }
+
+  private _toggleLogReverse(): void {
+    const m = this._logModal;
+    if (!m) return;
+    this._logModal = { ...m, reversed: !m.reversed };
+    this._resetLogScroll();
+  }
+
+  private _resetLogScroll(): void {
+    void this.updateComplete.then(() => {
+      this.shadowRoot?.querySelector<HTMLElement>('.log-scroll')?.scrollTo({ top: 0 });
+    });
+  }
+
+  /** Split logs into lines, apply the client-side filter and optional reversal. */
+  private _logLines(logs: string): { shown: string[]; total: number; filtered: boolean } {
+    const filter = (this._logModal?.filter ?? '').trim().toLowerCase();
+    const all = logs.split('\n');
+    const lines = filter ? all.filter((l) => l.toLowerCase().includes(filter)) : all;
+    return {
+      shown: this._logModal?.reversed ? lines.slice().reverse() : lines,
+      total: all.length,
+      filtered: filter !== '',
+    };
   }
 
   private _closeLogs(): void {
@@ -728,6 +766,9 @@ export class LlmServerCard extends LitElement {
 
   private _renderLogModal(): TemplateResult {
     const m = this._logModal!;
+    const mts = this._messages.log_modal;
+    const lines = m.logs ? this._logLines(m.logs) : undefined;
+    const canView = !!m.logs && !m.loading;
     return html`
       <div
         class="log-modal"
@@ -752,11 +793,48 @@ export class LlmServerCard extends LitElement {
                 @click=${() => this._fetchLogs()}
               >
                 <ha-icon icon="mdi:refresh" class=${classMap({ spinning: m.loading })}></ha-icon>
-                <span>${this._messages.log_modal.refresh}</span>
+                <span>${mts.refresh}</span>
               </button>
               <button class="log-modal-btn" @click=${() => this._closeLogs()}>
                 <ha-icon icon="mdi:close"></ha-icon>
-                <span>${this._messages.log_modal.close}</span>
+                <span>${mts.close}</span>
+              </button>
+            </div>
+          </div>
+          <div class="log-modal-toolbar">
+            <div class="log-filter-wrap">
+              <ha-icon icon="mdi:magnify"></ha-icon>
+              <input
+                class="log-filter"
+                type="text"
+                placeholder=${mts.filter_placeholder}
+                value=${m.filter}
+                ?disabled=${!canView}
+                @input=${(e: Event) =>
+                  this._setLogFilter((e.target as HTMLInputElement).value)}
+              />
+              ${m.filter
+                ? html`<button class="log-filter-clear" @click=${() => this._setLogFilter('')}
+                    ><ha-icon icon="mdi:close-circle"></ha-icon></button>`
+                : ''}
+            </div>
+            <div class="log-modal-tools">
+              ${canView && lines
+                ? html`<span class="log-count"
+                    >${lines.filtered
+                      ? `${lines.shown.length}/${lines.total}`
+                      : lines.total}</span
+                  >`
+                : ''}
+              <button
+                class="log-modal-btn"
+                ?active=${m.reversed}
+                ?disabled=${!canView}
+                title=${m.reversed ? mts.oldest_first : mts.newest_first}
+                @click=${() => this._toggleLogReverse()}
+              >
+                <ha-icon icon="mdi:swap-vertical"></ha-icon>
+                <span>${m.reversed ? mts.oldest_first : mts.newest_first}</span>
               </button>
             </div>
           </div>
@@ -767,17 +845,26 @@ export class LlmServerCard extends LitElement {
                   <span>${m.error}</span>
                 </div>`
               : ''}
-            ${m.loading
-              ? html`<div class="log-modal-loading">
-                  <div class="loading-spinner"></div>
-                  <span>${this._messages.log_modal.loading}</span>
-                </div>`
-              : m.logs
-                ? html`<pre class="log-modal-content">${m.logs}</pre>`
-                : html`<div class="log-modal-empty">
-                    <ha-icon icon="mdi:file-cancel-outline"></ha-icon>
-                    <span>${m.error ?? this._messages.log_modal.empty}</span>
-                  </div>`}
+            <div class="log-scroll">
+              ${m.loading
+                ? html`<div class="log-modal-loading">
+                    <div class="loading-spinner"></div>
+                    <span>${mts.loading}</span>
+                  </div>`
+                : m.logs && lines
+                  ? lines.shown.length
+                    ? html`<pre class="log-modal-content"
+                          >${lines.shown.map((line) => [highlightLogLine(line), '\n'])}</pre
+                        >`
+                    : html`<div class="log-modal-empty">
+                        <ha-icon icon="mdi:magnify-scope-remove"></ha-icon>
+                        <span>${mts.no_matches}</span>
+                      </div>`
+                  : html`<div class="log-modal-empty">
+                      <ha-icon icon="mdi:file-cancel-outline"></ha-icon>
+                      <span>${m.error ?? mts.empty}</span>
+                    </div>`}
+            </div>
           </div>
         </div>
       </div>
