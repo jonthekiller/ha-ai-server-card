@@ -235,7 +235,7 @@ Edit the card directly from the HA dashboard UI:
 
 ## Log Viewer
 
-The **Logs** button fetches the container logs **on demand** and displays them in a full-width modal (loading spinner, refresh, `Esc` to close). The viewer includes lightweight syntax highlighting (log levels, timestamps, URLs, JSON keys/strings, numbers, error keywords), a client-side line filter (case-insensitive substring, with match count) and a newest/oldest order toggle. Nothing is deployed on the LLM server — the fetch is a `docker logs --tail N` run over SSH from HA.
+The **Logs** button fetches the container logs **on demand** and displays them in a full-width modal (loading spinner, refresh, `Esc` to close). The viewer includes lightweight syntax highlighting (log levels, timestamps, URLs, JSON keys/strings, numbers, error keywords), a client-side line filter (case-insensitive substring, with match count) and a newest/oldest order toggle — **newest lines first by default**. Nothing is deployed on the LLM server — the fetch is a `docker logs --tail N` run over SSH from HA.
 
 The `logs_target` value is simply the **Docker container name** on the LLM server: adding a new model requires no script change.
 
@@ -269,7 +269,7 @@ Set `logs_target` to the Docker container name on each service (or in the visual
 ## Changelog
 
 ### v1.3.1
-- Log Viewer: lightweight syntax highlighting (levels, timestamps, URLs, JSON, numbers, error keywords — no external dependency), client-side line filter with match count, newest/oldest order toggle
+- Log Viewer: lightweight syntax highlighting (levels, timestamps, URLs, JSON, numbers, error keywords — no external dependency), client-side line filter with match count, newest/oldest order toggle (newest-first by default)
 - Fix: `ai_server.get_logs` crashed with `'typing.TypeAliasType' object is not callable` — `ServiceResponse` is a PEP 695 alias in recent HA core and not callable, the handler now returns plain dicts
 
 ### v1.3.0

@@ -1716,7 +1716,7 @@ const cardStyles = i$4`
 const CARD_NAME = "llm-server-card";
 const EDITOR_NAME = "llm-server-card-editor";
 const DEFAULT_REFRESH_INTERVAL = 30;
-const CARD_VERSION = "2026-08-16-22:05:31";
+const CARD_VERSION = "2026-08-16-22:26:39";
 function getMetricColorClass(value) {
   if (value >= 90) return "critical";
   if (value >= 75) return "warning";
@@ -3362,7 +3362,8 @@ let LlmServerCard = class extends i$1 {
       serviceName: service.name,
       loading: true,
       filter: "",
-      reversed: false
+      reversed: true
+      // newest lines first by default
     };
     this.requestUpdate();
     void this._fetchLogs();

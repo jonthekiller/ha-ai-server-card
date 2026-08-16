@@ -681,7 +681,7 @@ export class LlmServerCard extends LitElement {
       serviceName: service.name,
       loading: true,
       filter: '',
-      reversed: false,
+      reversed: true, // newest lines first by default
     };
     this.requestUpdate();
     void this._fetchLogs();
