@@ -769,4 +769,180 @@ export const cardStyles = css`
       transform: translateY(0);
     }
   }
+
+  /* === Log viewer modal === */
+  .log-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: color-mix(in srgb, #000 55%, transparent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    animation: toast-fade-in 0.2s ease-out;
+  }
+
+  .log-modal-box {
+    display: flex;
+    flex-direction: column;
+    width: min(1100px, 100%);
+    height: min(75vh, 800px);
+    background: var(--primary-background-color, #1e1e1e);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  }
+
+  .log-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--divider-color, rgba(0, 0, 0, 0.2));
+    flex-shrink: 0;
+  }
+
+  .log-modal-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--primary-text-color, #fff);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .log-modal-title ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+    color: var(--primary-color, #03a9f4);
+  }
+
+  .log-modal-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .log-modal-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    font-family: inherit;
+    cursor: pointer;
+    color: var(--secondary-text-color, #aaa);
+    background: color-mix(in srgb, var(--primary-text-color, #fff) 8%, transparent);
+    transition:
+      background 0.2s ease,
+      color 0.2s ease;
+  }
+
+  .log-modal-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--primary-text-color, #fff) 16%, transparent);
+    color: var(--primary-text-color, #fff);
+  }
+
+  .log-modal-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .log-modal-btn ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+  }
+
+  .log-modal-btn ha-icon.spinning {
+    animation: spin 1s linear infinite;
+  }
+
+  .log-modal-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 16px 16px;
+  }
+
+  .log-modal-content {
+    margin: 0;
+    font-family: var(--font-family-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono',
+      Menlo, monospace);
+    font-size: 0.72rem;
+    line-height: 1.55;
+    color: var(--primary-text-color, #d4d4d4);
+    white-space: pre-wrap;
+    word-break: break-word;
+    background: transparent;
+  }
+
+  .log-modal-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    height: 100%;
+    color: var(--secondary-text-color, #aaa);
+    font-size: 0.85rem;
+  }
+
+  .log-modal-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 100%;
+    color: var(--secondary-text-color, #aaa);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+
+  .log-modal-empty ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+  }
+
+  .log-modal-error-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    background: color-mix(in srgb, #f44336 12%, transparent);
+    color: #f44336;
+  }
+
+  .log-modal-error-banner ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    color: #f44336;
+  }
 `;

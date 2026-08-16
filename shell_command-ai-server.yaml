@@ -20,9 +20,3 @@ vllm_restart: >
   -o StrictHostKeyChecking=no
   USER@AI-SERVER-HOST
   "cd ~/docker/models/YOUR-MODEL && sudo ./restart.sh"
-
-vllm_logs: >
-  ssh -i /config/ssh_ai_server
-  -o StrictHostKeyChecking=no
-  USER@AI-SERVER-HOST
-  "cd ~/docker/models/YOUR-MODEL && sudo ./logs.sh"

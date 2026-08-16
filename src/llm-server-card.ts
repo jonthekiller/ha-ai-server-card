@@ -43,9 +43,15 @@ interface HomeAssistant {
   states: Record<string, HassEntity>;
   localize: (key: string) => string;
   callService(domain: string, service: string, data?: Record<string, unknown>): Promise<void>;
+  callWS(message: Record<string, unknown>): Promise<unknown>;
   translate: string;
   language: string;
   locale?: { language?: string };
+}
+
+interface LogFetchResponse {
+  logs?: string | null;
+  error?: string | null;
 }
 
 @customElement(CARD_NAME)
@@ -56,11 +62,25 @@ export class LlmServerCard extends LitElement {
   @state() private _refreshing = false;
   @state() private _toast?: { message: string; type: 'success' | 'error' };
   @state() private _lastUpdate = Date.now();
+  @state() private _logModal?: {
+    target: string;
+    serviceName: string;
+    logs?: string;
+    error?: string;
+    loading: boolean;
+  };
   private _refreshInterval?: number;
   private _pendingStatuses = new Map<string, { status: ServiceStatus; timer: number }>();
   private _expandedServices = new Map<string, boolean>();
   private _changedServices = new Set<string>();
   private _previousServiceStatuses = new Map<string, ServiceStatus>();
+  private _logFetchSeq = 0;
+
+  private _onKeydown = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape' && this._logModal) {
+      this._closeLogs();
+    }
+  };
 
   private get _messages(): TranslationMessages {
     const lang = getLocale(this.hass?.language ?? '');
@@ -184,6 +204,7 @@ export class LlmServerCard extends LitElement {
         ${this._renderServerActions(server)}
         ${this._renderServices(services, options!)} ${this._toast ? this._renderToast() : ''}
       </ha-card>
+      ${this._logModal ? this._renderLogModal() : ''}
     `;
   }
 
@@ -522,15 +543,18 @@ export class LlmServerCard extends LitElement {
         ),
       );
     }
-    if (service.logs_service) {
+    if (service.logs_target) {
       actions.push(
-        this._renderActionButton(
-          this._messages.action.logs,
-          'mdi:text-box',
-          service.logs_service,
-          false,
-          service,
-        ),
+        html`
+          <ha-icon-button
+            .label="${this._messages.action.logs}"
+            title="${this._messages.action.logs}"
+            @click=${() => this._openLogs(service)}
+            @click.stop
+          >
+            <ha-icon icon="mdi:text-box"></ha-icon>
+          </ha-icon-button>
+        `,
       );
     }
     if (actions.length === 0) return html``;
@@ -645,6 +669,121 @@ export class LlmServerCard extends LitElement {
     }
   }
 
+  /* ── Log viewer ─────────────────────────────────── */
+
+  private _openLogs(service: ServiceConfig): void {
+    if (!service.logs_target) return;
+    this._logModal = {
+      target: service.logs_target,
+      serviceName: service.name,
+      loading: true,
+    };
+    this.requestUpdate();
+    void this._fetchLogs();
+  }
+
+  private async _fetchLogs(): Promise<void> {
+    const modal = this._logModal;
+    if (!modal || !this.hass) return;
+    const seq = ++this._logFetchSeq;
+
+    try {
+      const res = await this.hass.callWS({
+        type: 'call_service',
+        domain: 'ai_server',
+        service: 'get_logs',
+        service_data: { target: modal.target },
+        return_response: true,
+      });
+      if (seq !== this._logFetchSeq || !this._logModal) return;
+
+      const payload = (res as { response?: LogFetchResponse } | null)?.response;
+      const logs = payload?.logs?.trim() ? payload.logs : undefined;
+      const remoteError = payload?.error?.trim() ? payload.error : undefined;
+
+      this._logModal = {
+        ...this._logModal,
+        loading: false,
+        logs,
+        error: remoteError ?? (logs ? undefined : this._messages.log_modal.empty),
+      };
+    } catch (err) {
+      if (seq !== this._logFetchSeq || !this._logModal) return;
+      console.error('Failed to fetch logs:', err);
+      const msg = err instanceof Error ? err.message : String(err);
+      const error =
+        /unknown command|not found|unknown service/i.test(msg)
+          ? formatMessage(this._messages, 'log_modal', 'not_installed')
+          : msg;
+      this._logModal = { ...this._logModal, loading: false, logs: undefined, error };
+    }
+    this.requestUpdate();
+  }
+
+  private _closeLogs(): void {
+    this._logFetchSeq++;
+    this._logModal = undefined;
+    this.requestUpdate();
+  }
+
+  private _renderLogModal(): TemplateResult {
+    const m = this._logModal!;
+    return html`
+      <div
+        class="log-modal"
+        @click=${(e: Event) => {
+          if (e.target === e.currentTarget) this._closeLogs();
+        }}
+      >
+        <div class="log-modal-box">
+          <div class="log-modal-header">
+            <div class="log-modal-title">
+              <ha-icon icon="mdi:console-line"></ha-icon>
+              <span
+                >${formatMessage(this._messages, 'log_modal', 'title', {
+                  name: m.serviceName,
+                })}</span
+              >
+            </div>
+            <div class="log-modal-actions">
+              <button
+                class="log-modal-btn"
+                ?disabled=${m.loading}
+                @click=${() => this._fetchLogs()}
+              >
+                <ha-icon icon="mdi:refresh" class=${classMap({ spinning: m.loading })}></ha-icon>
+                <span>${this._messages.log_modal.refresh}</span>
+              </button>
+              <button class="log-modal-btn" @click=${() => this._closeLogs()}>
+                <ha-icon icon="mdi:close"></ha-icon>
+                <span>${this._messages.log_modal.close}</span>
+              </button>
+            </div>
+          </div>
+          <div class="log-modal-body">
+            ${m.error && m.logs
+              ? html`<div class="log-modal-error-banner">
+                  <ha-icon icon="mdi:alert-circle"></ha-icon>
+                  <span>${m.error}</span>
+                </div>`
+              : ''}
+            ${m.loading
+              ? html`<div class="log-modal-loading">
+                  <div class="loading-spinner"></div>
+                  <span>${this._messages.log_modal.loading}</span>
+                </div>`
+              : m.logs
+                ? html`<pre class="log-modal-content">${m.logs}</pre>`
+                : html`<div class="log-modal-empty">
+                    <ha-icon icon="mdi:file-cancel-outline"></ha-icon>
+                    <span>${m.error ?? this._messages.log_modal.empty}</span>
+                  </div>`}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   private _showToast(message: string, type: 'success' | 'error'): void {
     this._toast = { message, type };
     setTimeout(() => {
@@ -706,10 +845,12 @@ export class LlmServerCard extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    window.addEventListener('keydown', this._onKeydown);
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    window.removeEventListener('keydown', this._onKeydown);
     if (this._refreshInterval) {
       clearInterval(this._refreshInterval);
     }

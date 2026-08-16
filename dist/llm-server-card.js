@@ -1383,11 +1383,187 @@ const cardStyles = i$4`
       transform: translateY(0);
     }
   }
+
+  /* === Log viewer modal === */
+  .log-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: color-mix(in srgb, #000 55%, transparent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    animation: toast-fade-in 0.2s ease-out;
+  }
+
+  .log-modal-box {
+    display: flex;
+    flex-direction: column;
+    width: min(1100px, 100%);
+    height: min(75vh, 800px);
+    background: var(--primary-background-color, #1e1e1e);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  }
+
+  .log-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--divider-color, rgba(0, 0, 0, 0.2));
+    flex-shrink: 0;
+  }
+
+  .log-modal-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--primary-text-color, #fff);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .log-modal-title ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+    color: var(--primary-color, #03a9f4);
+  }
+
+  .log-modal-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .log-modal-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    font-family: inherit;
+    cursor: pointer;
+    color: var(--secondary-text-color, #aaa);
+    background: color-mix(in srgb, var(--primary-text-color, #fff) 8%, transparent);
+    transition:
+      background 0.2s ease,
+      color 0.2s ease;
+  }
+
+  .log-modal-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--primary-text-color, #fff) 16%, transparent);
+    color: var(--primary-text-color, #fff);
+  }
+
+  .log-modal-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .log-modal-btn ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+  }
+
+  .log-modal-btn ha-icon.spinning {
+    animation: spin 1s linear infinite;
+  }
+
+  .log-modal-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 16px 16px;
+  }
+
+  .log-modal-content {
+    margin: 0;
+    font-family: var(--font-family-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono',
+      Menlo, monospace);
+    font-size: 0.72rem;
+    line-height: 1.55;
+    color: var(--primary-text-color, #d4d4d4);
+    white-space: pre-wrap;
+    word-break: break-word;
+    background: transparent;
+  }
+
+  .log-modal-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    height: 100%;
+    color: var(--secondary-text-color, #aaa);
+    font-size: 0.85rem;
+  }
+
+  .log-modal-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 100%;
+    color: var(--secondary-text-color, #aaa);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+
+  .log-modal-empty ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+  }
+
+  .log-modal-error-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    background: color-mix(in srgb, #f44336 12%, transparent);
+    color: #f44336;
+  }
+
+  .log-modal-error-banner ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    color: #f44336;
+  }
 `;
 const CARD_NAME = "llm-server-card";
 const EDITOR_NAME = "llm-server-card-editor";
 const DEFAULT_REFRESH_INTERVAL = 30;
-const CARD_VERSION = "2026-08-16-15:59:13";
+const CARD_VERSION = "2026-08-16-21:07:14";
 function getMetricColorClass(value) {
   if (value >= 90) return "critical";
   if (value >= 75) return "warning";
@@ -1458,6 +1634,14 @@ const translations = {
       gpu: "GPU",
       ram: "RAM",
       temp: "Temp"
+    },
+    log_modal: {
+      title: "Logs — {name}",
+      loading: "Fetching logs…",
+      empty: "No log output",
+      refresh: "Refresh",
+      close: "Close",
+      not_installed: 'Logs unavailable — install the "ai_server" HA integration and restart HA to enable the log viewer.'
     }
   },
   fr: {
@@ -1500,6 +1684,14 @@ const translations = {
       gpu: "GPU",
       ram: "Mémoire",
       temp: "Temp"
+    },
+    log_modal: {
+      title: "Logs — {name}",
+      loading: "Récupération des logs…",
+      empty: "Aucune sortie log",
+      refresh: "Actualiser",
+      close: "Fermer",
+      not_installed: "Logs indisponibles — installez l’intégration HA « ai_server » puis redémarrez HA pour activer le viewer."
     }
   }
 };
@@ -2131,9 +2323,22 @@ let LlmServerCardEditor = class extends HTMLElement {
   /* ── Tab: Actions ─────────────────────────── */
   _tabActions(service, idx) {
     const container = document.createElement("div");
+    const logHint = document.createElement("div");
+    logHint.className = "label";
+    logHint.style.cssText = "margin-bottom:4px;margin-top:4px;";
+    logHint.textContent = "Log viewer (opens a full-width modal — Docker container name on the LLM server)";
+    container.appendChild(logHint);
+    container.appendChild(
+      this._makeField(
+        "Logs container (leave blank to hide)",
+        service.logs_target ?? "",
+        (v2) => this._setService(idx, "logs_target", v2.trim() || void 0)
+      )
+    );
     const hint = document.createElement("div");
     hint.className = "label";
     hint.style.marginBottom = "8px";
+    hint.style.marginTop = "8px";
     hint.textContent = "Service calls (HA service id) — leave blank to hide.";
     container.appendChild(hint);
     const grid = document.createElement("div");
@@ -2141,8 +2346,7 @@ let LlmServerCardEditor = class extends HTMLElement {
     [
       ["start_service", "Start"],
       ["stop_service", "Stop"],
-      ["restart_service", "Restart"],
-      ["logs_service", "Logs"]
+      ["restart_service", "Restart"]
     ].forEach(([key, label]) => {
       grid.appendChild(
         this._serviceField(
@@ -2431,6 +2635,12 @@ let LlmServerCard = class extends i$1 {
     this._expandedServices = /* @__PURE__ */ new Map();
     this._changedServices = /* @__PURE__ */ new Set();
     this._previousServiceStatuses = /* @__PURE__ */ new Map();
+    this._logFetchSeq = 0;
+    this._onKeydown = (e2) => {
+      if (e2.key === "Escape" && this._logModal) {
+        this._closeLogs();
+      }
+    };
   }
   get _messages() {
     const lang = getLocale(this.hass?.language ?? "");
@@ -2543,6 +2753,7 @@ let LlmServerCard = class extends i$1 {
         ${this._renderServerActions(server)}
         ${this._renderServices(services, options)} ${this._toast ? this._renderToast() : ""}
       </ha-card>
+      ${this._logModal ? this._renderLogModal() : ""}
     `;
   }
   _renderServerMetric(icon, label, value, fillPct, colorClass) {
@@ -2839,15 +3050,18 @@ let LlmServerCard = class extends i$1 {
         )
       );
     }
-    if (service.logs_service) {
+    if (service.logs_target) {
       actions.push(
-        this._renderActionButton(
-          this._messages.action.logs,
-          "mdi:text-box",
-          service.logs_service,
-          false,
-          service
-        )
+        b`
+          <ha-icon-button
+            .label="${this._messages.action.logs}"
+            title="${this._messages.action.logs}"
+            @click=${() => this._openLogs(service)}
+            @click.stop
+          >
+            <ha-icon icon="mdi:text-box"></ha-icon>
+          </ha-icon-button>
+        `
       );
     }
     if (actions.length === 0) return b``;
@@ -2930,6 +3144,104 @@ let LlmServerCard = class extends i$1 {
       );
     }
   }
+  /* ── Log viewer ─────────────────────────────────── */
+  _openLogs(service) {
+    if (!service.logs_target) return;
+    this._logModal = {
+      target: service.logs_target,
+      serviceName: service.name,
+      loading: true
+    };
+    this.requestUpdate();
+    void this._fetchLogs();
+  }
+  async _fetchLogs() {
+    const modal = this._logModal;
+    if (!modal || !this.hass) return;
+    const seq = ++this._logFetchSeq;
+    try {
+      const res = await this.hass.callWS({
+        type: "call_service",
+        domain: "ai_server",
+        service: "get_logs",
+        service_data: { target: modal.target },
+        return_response: true
+      });
+      if (seq !== this._logFetchSeq || !this._logModal) return;
+      const payload = res?.response;
+      const logs = payload?.logs?.trim() ? payload.logs : void 0;
+      const remoteError = payload?.error?.trim() ? payload.error : void 0;
+      this._logModal = {
+        ...this._logModal,
+        loading: false,
+        logs,
+        error: remoteError ?? (logs ? void 0 : this._messages.log_modal.empty)
+      };
+    } catch (err) {
+      if (seq !== this._logFetchSeq || !this._logModal) return;
+      console.error("Failed to fetch logs:", err);
+      const msg = err instanceof Error ? err.message : String(err);
+      const error = /unknown command|not found|unknown service/i.test(msg) ? formatMessage(this._messages, "log_modal", "not_installed") : msg;
+      this._logModal = { ...this._logModal, loading: false, logs: void 0, error };
+    }
+    this.requestUpdate();
+  }
+  _closeLogs() {
+    this._logFetchSeq++;
+    this._logModal = void 0;
+    this.requestUpdate();
+  }
+  _renderLogModal() {
+    const m2 = this._logModal;
+    return b`
+      <div
+        class="log-modal"
+        @click=${(e2) => {
+      if (e2.target === e2.currentTarget) this._closeLogs();
+    }}
+      >
+        <div class="log-modal-box">
+          <div class="log-modal-header">
+            <div class="log-modal-title">
+              <ha-icon icon="mdi:console-line"></ha-icon>
+              <span
+                >${formatMessage(this._messages, "log_modal", "title", {
+      name: m2.serviceName
+    })}</span
+              >
+            </div>
+            <div class="log-modal-actions">
+              <button
+                class="log-modal-btn"
+                ?disabled=${m2.loading}
+                @click=${() => this._fetchLogs()}
+              >
+                <ha-icon icon="mdi:refresh" class=${e({ spinning: m2.loading })}></ha-icon>
+                <span>${this._messages.log_modal.refresh}</span>
+              </button>
+              <button class="log-modal-btn" @click=${() => this._closeLogs()}>
+                <ha-icon icon="mdi:close"></ha-icon>
+                <span>${this._messages.log_modal.close}</span>
+              </button>
+            </div>
+          </div>
+          <div class="log-modal-body">
+            ${m2.error && m2.logs ? b`<div class="log-modal-error-banner">
+                  <ha-icon icon="mdi:alert-circle"></ha-icon>
+                  <span>${m2.error}</span>
+                </div>` : ""}
+            ${m2.loading ? b`<div class="log-modal-loading">
+                  <div class="loading-spinner"></div>
+                  <span>${this._messages.log_modal.loading}</span>
+                </div>` : m2.logs ? b`<pre class="log-modal-content">${m2.logs}</pre>` : b`<div class="log-modal-empty">
+                    <ha-icon icon="mdi:file-cancel-outline"></ha-icon>
+                    <span>${m2.error ?? this._messages.log_modal.empty}</span>
+                  </div>`}
+          </div>
+        </div>
+      </div>
+    `;
+  }
   _showToast(message, type) {
     this._toast = { message, type };
     setTimeout(() => {
@@ -2984,9 +3296,11 @@ let LlmServerCard = class extends i$1 {
   }
   connectedCallback() {
     super.connectedCallback();
+    window.addEventListener("keydown", this._onKeydown);
   }
   disconnectedCallback() {
     super.disconnectedCallback();
+    window.removeEventListener("keydown", this._onKeydown);
     if (this._refreshInterval) {
       clearInterval(this._refreshInterval);
     }
@@ -3106,6 +3420,9 @@ __decorateClass([
 __decorateClass([
   r()
 ], LlmServerCard.prototype, "_lastUpdate", 2);
+__decorateClass([
+  r()
+], LlmServerCard.prototype, "_logModal", 2);
 LlmServerCard = __decorateClass([
   t$1(CARD_NAME)
 ], LlmServerCard);

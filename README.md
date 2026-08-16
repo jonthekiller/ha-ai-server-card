@@ -2,7 +2,7 @@
 
 A custom Home Assistant Lovelace card for managing AI inference servers. Monitor status, GPU/RAM/temperature metrics, and control services directly from your dashboard.
 
-![Version](https://img.shields.io/badge/version-1.2.1-blue)
+![Version](https://img.shields.io/badge/version-1.3.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 ## Screenshots
@@ -20,7 +20,8 @@ A custom Home Assistant Lovelace card for managing AI inference servers. Monitor
 - **Expand/Collapse** — Collapsible per-service metrics with animated chevron (compact mode collapses by default)
 - **Last Updated** — Relative "last update" timestamp in the header
 - **Host Custom Actions** — Add arbitrary buttons (with icons) that call any HA service, rendered at the server level
-- **Service Controls** — Start, stop, restart, logs with one click; buttons disabled during transitions
+- **Service Controls** — Start, stop, restart with one click; buttons disabled during transitions
+- **Log Viewer** — On-demand container log viewer (full-width modal, fetch via the `ai_server` HA integration — nothing deployed on the LLM server)
 - **Manual Refresh** — Force-refresh button to sync card with current HA state
 - **i18n** — French/English translations auto-detected from HA language (`hass.language`)
 - **Mushroom Style** — Clean, modern design matching the Mushroom card ecosystem
@@ -123,7 +124,7 @@ services:
     start_service: shell_command.service_1_start
     stop_service: shell_command.service_1_stop
     restart_service: shell_command.service_1_restart
-    logs_service: shell_command.service_1_logs
+    logs_target: my-model-container   # Docker container name — Log viewer (requires the ai_server integration)
 options:
   refresh_interval: 15
   compact: true
@@ -173,7 +174,7 @@ In the visual editor, use the "Host Custom Actions" section. The icon field auto
 | `services[].start_service` | string | — | HA service to start |
 | `services[].stop_service` | string | — | HA service to stop |
 | `services[].restart_service` | string | — | HA service to restart |
-| `services[].logs_service` | string | — | HA service to show logs |
+| `services[].logs_target` | string | — | Docker container name on the LLM server — the Logs button opens the full-width log modal |
 
 ### Display Options
 
@@ -230,9 +231,48 @@ Edit the card directly from the HA dashboard UI:
 - **Server Metrics / Service Display / Performance Metrics** — Show/hide toggles
 - **Basic tab** — Service name, icon, color
 - **Entities tab** — Metrics sensor picker
-- **Actions tab** — Start/stop/restart/logs service bindings
+- **Actions tab** — Logs container + start/stop/restart service bindings
+
+## Log Viewer
+
+The **Logs** button fetches the container logs **on demand** and displays them in a full-width modal (loading spinner, refresh, `Esc` to close). Nothing is deployed on the LLM server — the fetch is a `docker logs --tail N` run over SSH from HA.
+
+The `logs_target` value is simply the **Docker container name** on the LLM server: adding a new model requires no script change.
+
+### 1. Install the `ai_server` integration (one-time, HA-side only)
+
+Copy `custom_components/ai_server/` to `/config/custom_components/ai_server/` and restart HA. It exposes the `ai_server.get_logs` service which fetches the container logs and returns them to the card.
+
+Optional override in `configuration.yaml`:
+
+```yaml
+ai_server:
+  logs_script: /config/scripts/llm_logs.sh   # default
+```
+
+### 2. Deploy the log script
+
+Copy `scripts/llm_logs.sh` to `/config/scripts/llm_logs.sh` and adapt the SSH access (same values as `llm_metrics.sh`):
+
+- `USER@AI-SERVER-HOST` + `/config/ssh_ai_server`
+
+```bash
+Usage: llm_logs.sh <container> [lines]   # lines default 200, max 1000
+```
+
+### 3. Configure the card
+
+Set `logs_target` to the Docker container name on each service (or in the visual editor, **Actions tab → Logs container**).
+
+**Note:** the modal shows an inline error if the integration isn't installed yet — install it and restart HA first.
 
 ## Changelog
+
+### v1.3.0
+- **Log Viewer** — on-demand container logs in a full-width modal (loading / refresh / `Esc`), fetched through the new `ai_server.get_logs` HA service (`hass.callWS` + `return_response`)
+- New `custom_components/ai_server/` minimal integration + generic `scripts/llm_logs.sh` (SSH `docker logs --tail N <container>` — no per-model mapping)
+- New `services[].logs_target` config option = Docker container name (visual editor: Actions tab → Logs container); removed the unused `logs_service` option
+- i18n: new `log_modal` EN/FR strings
 
 ### v1.2.1
 - `llm_metrics.sh`: removed unused `tokens` attribute, renamed `ctx` → `tps` (live generation tok/s) — the only rate the card displays (option `show_tok_iter` → `show_tps`)
