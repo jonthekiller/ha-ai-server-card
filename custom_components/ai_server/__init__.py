@@ -26,7 +26,7 @@ import re
 
 import voluptuous as vol
 
-from homeassistant.core import HomeAssistant, ServiceResponse, SupportsResponse
+from homeassistant.core import HomeAssistant, SupportsResponse
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
@@ -84,7 +84,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         "AI Server integration loaded (logs_script=%s)", logs_script
     )
 
-    async def _handle_get_logs(call) -> ServiceResponse:
+    async def _handle_get_logs(call) -> dict:
         """Run the log fetch script and return its output."""
         target = call.data["target"]
         lines = call.data.get("lines", DEFAULT_LINES)
@@ -106,35 +106,27 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             except TimeoutError:
                 process.kill()
                 await process.wait()
-                return ServiceResponse(
-                    {
-                        "logs": None,
-                        "error": f"Timed out after {FETCH_TIMEOUT}s fetching logs for '{target}'",
-                    }
-                )
+                return {
+                    "logs": None,
+                    "error": f"Timed out after {FETCH_TIMEOUT}s fetching logs for '{target}'",
+                }
 
             logs = stdout.decode(errors="replace").strip()
             error = stderr.decode(errors="replace").strip()
 
             if process.returncode != 0 and not logs:
-                return ServiceResponse(
-                    {
-                        "logs": None,
-                        "error": error or f"Command exited with code {process.returncode}",
-                    }
-                )
+                return {
+                    "logs": None,
+                    "error": error or f"Command exited with code {process.returncode}",
+                }
 
             if len(logs) > MAX_LOG_BYTES:
                 logs = logs[-MAX_LOG_BYTES:]
 
-            return ServiceResponse(
-                {"logs": logs or None, "error": error or None}
-            )
+            return {"logs": logs or None, "error": error or None}
         except OSError as err:
             _LOGGER.warning("ai_server.get_logs failed: %s", err)
-            return ServiceResponse(
-                {"logs": None, "error": f"Failed to run logs script: {err}"}
-            )
+            return {"logs": None, "error": f"Failed to run logs script: {err}"}
 
     hass.services.async_register(
         DOMAIN,

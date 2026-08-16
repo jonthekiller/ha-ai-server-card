@@ -11,6 +11,7 @@
 > 5. `SensorEntity` requires `cached_properties=CACHED_PROPERTIES_WITH_ATTR_`
 > 6. Utilise `vol.Url()` au lieu de `cv.url`
 > 7. Test avec la version cible de HA avant de deploy
+> 8. `ServiceResponse` (homeassistant.core) est un alias PEP 695 en HA récentes — PAS appelable. Retourner un dict brut, ne jamais faire `ServiceResponse({...})` (`TypeError: 'typing.TypeAliasType' object is not callable`)
 
 > [!warning] Deploiement HA
 > - Fichiers `/config/www/` sont en `root:root` — utilise `sudo tee` via SSH
