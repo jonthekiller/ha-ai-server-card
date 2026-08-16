@@ -85,7 +85,7 @@ PATH="/tmp/node-v22.21.0-linux-x64/bin:$PATH" /tmp/node-v22.21.0-linux-x64/bin/n
 - **Editor `_makeField` setter**: `strVal = input.value || undefined` — empty strings are destroyed. For entity fields (`model_entity`, `uptime_entity`), use `strVal = input.value ?? ''` or a default like `'sensor.vllm_model'`.
 - **Card `_renderServerMetrics`**: Gates each metric individually (`options.show_gpu !== false && metrics.gpu_entity`). The section gate on `show_server_metrics !== false` must also pass before entering.
 - **`defaultService()` does NOT include `model_entity` or `uptime_entity`** — these are `undefined` by default in card logic. User must set them via editor or yaml config.
-- **`perf.tok_iter`**: Always reference via `_messages.perf.tok_iter` — translations are in `src/translations.ts`.
+- **`perf.tps`**: Always reference via `_messages.perf.tps` — translations are in `src/translations.ts`.
 - **PR targets `master`** — `main` does not exist. Use Gitea MCP (`mcp__local_mcp__Gitea_*`) for PR creation, branch listing, repo ops. Browser tool fails (Chromium not installed).
 - **SSH deploy**: `hassio@192.168.1.181` **port `22`** (NOT 2222 — 2222 was a stale/wrong config and the key `~/.ssh/ha_hermes` is rejected there), key `~/.ssh/ha_hermes`. File: `dist/llm-server-card.js` → `remote:/config/www/community/ha-ai-server-card/llm-server-card.js`. Verify with `md5sum` after deploy (matches local).
 

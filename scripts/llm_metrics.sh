@@ -1,6 +1,8 @@
 #!/bin/bash
 # Returns AI backend metrics (vLLM, SGLang, or ds4-server) in HA-compatible JSON:
-#   {"running":N,"waiting":N,"ttft":N,"itl":N,"tokens":N,"ctx":N,"model":"...","uptime":N,"status":"healthy"}
+#   {"running":N,"waiting":N,"ttft":N,"itl":N,"tps":N,"model":"...","uptime":N,"status":"healthy"}
+# tps = live generation rate in tok/s (delta of the cumulative generation
+# tokens counter between two polls, 0 when idle)
 # Pure shell — no Python, no broken awk gsub
 # Usage: llm_metrics.sh <port> [model_name] [docker_container_name] [model_dir]
 #   docker_container_name: optional, enables Docker health-based status detection
@@ -110,7 +112,7 @@ live_gen_tps() {
 RAW=$($SSH "curl -s --max-time 5 localhost:${PORT}/metrics" 2>/dev/null)
 if [ -z "$RAW" ]; then
   STATUS=$(detect_status $PORT)
-  echo "{\"running\":0,\"waiting\":0,\"ttft\":0,\"itl\":0,\"tokens\":0,\"ctx\":0,\"model\":\"unknown\",\"uptime\":0,\"status\":\"${STATUS}\"}"
+  echo "{\"running\":0,\"waiting\":0,\"ttft\":0,\"itl\":0,\"tps\":0,\"model\":\"unknown\",\"uptime\":0,\"status\":\"${STATUS}\"}"
   exit 0
 fi
 
@@ -139,16 +141,13 @@ if echo "$RAW" | grep -q '^vllm:'; then
     ITL_SUM=$(extract_vllm 'vllm:request_time_per_output_token_seconds_sum')
     ITL_COUNT=$(extract_vllm 'vllm:request_time_per_output_token_seconds_count')
   fi
-  ITER_SUM=$(extract_vllm 'vllm:iteration_tokens_total_sum')
-  ITER_COUNT=$(extract_vllm 'vllm:iteration_tokens_total_count')
   GEN_TOKENS=$(extract_vllm 'vllm:generation_tokens_total')
 
   RUNNING=${RUNNING:-0}
   WAITING=${WAITING:-0}
   TTFT_MS=0
   ITL_MS=0
-  TOKENS=0
-  CTX=0
+  TPS=0
 
   if [ -n "$TTFT_COUNT" ] && [ "$TTFT_COUNT" != "0" ]; then
     TTFT_MS=$(awk "BEGIN {printf \"%d\", $TTFT_SUM / $TTFT_COUNT * 1000}")
@@ -156,15 +155,11 @@ if echo "$RAW" | grep -q '^vllm:'; then
   if [ -n "$ITL_COUNT" ] && [ "$ITL_COUNT" != "0" ]; then
     ITL_MS=$(awk "BEGIN {printf \"%d\", $ITL_SUM / $ITL_COUNT * 1000}")
   fi
-  # tokens = avg tokens per iteration (batch size) from histogram sum/count
-  if [ -n "$ITER_COUNT" ] && [ "$ITER_COUNT" != "0" ]; then
-    TOKENS=$(awk "BEGIN {printf \"%d\", $ITER_SUM / $ITER_COUNT}")
-  fi
-  # ctx = live generation tok/s (Δ total generation tokens between polls, 0 when idle)
-  CTX=$(live_gen_tps "$PORT" "$GEN_TOKENS")
+  # tps = live generation tok/s (Δ total generation tokens between polls, 0 when idle)
+  TPS=$(live_gen_tps "$PORT" "$GEN_TOKENS")
 
   STATUS=$(detect_status $PORT)
-  echo "{\"running\":${RUNNING},\"waiting\":${WAITING},\"ttft\":${TTFT_MS},\"itl\":${ITL_MS},\"tokens\":${TOKENS:-0},\"ctx\":${CTX},\"model\":\"${CLEAN_MODEL}\",\"uptime\":${UPTIME},\"status\":\"${STATUS}\"}"
+  echo "{\"running\":${RUNNING},\"waiting\":${WAITING},\"ttft\":${TTFT_MS},\"itl\":${ITL_MS},\"tps\":${TPS},\"model\":\"${CLEAN_MODEL}\",\"uptime\":${UPTIME},\"status\":\"${STATUS}\"}"
   exit 0
 fi
 
@@ -187,16 +182,13 @@ if echo "$RAW" | grep -q '^sglang:'; then
   TTFT_COUNT=$(echo "$RAW" | grep '^sglang:time_to_first_token_seconds_count' | awk '{print $2}' | head -1)
   ITL_SUM=$(echo "$RAW" | grep '^sglang:inter_token_latency_seconds_sum' | awk '{print $2}' | head -1)
   ITL_COUNT=$(echo "$RAW" | grep '^sglang:inter_token_latency_seconds_count' | awk '{print $2}' | head -1)
-  ITER_SUM=$(echo "$RAW" | grep '^sglang:generation_tokens_histogram_sum' | awk '{print $2}' | head -1)
-  ITER_COUNT=$(echo "$RAW" | grep '^sglang:generation_tokens_histogram_count' | awk '{print $2}' | head -1)
   GEN_TOKENS=$(echo "$RAW" | grep '^sglang:generation_tokens_total' | awk '{s+=$2} END{print s}')
 
   RUNNING=${RUNNING:-0}
   WAITING=${WAITING:-0}
   TTFT_MS=0
   ITL_MS=0
-  TOKENS=0
-  CTX=0
+  TPS=0
 
   if [ -n "$TTFT_COUNT" ] && [ "$TTFT_COUNT" != "0" ]; then
     TTFT_MS=$(awk "BEGIN {printf \"%d\", $TTFT_SUM / $TTFT_COUNT * 1000}")
@@ -204,15 +196,11 @@ if echo "$RAW" | grep -q '^sglang:'; then
   if [ -n "$ITL_COUNT" ] && [ "$ITL_COUNT" != "0" ]; then
     ITL_MS=$(awk "BEGIN {printf \"%d\", $ITL_SUM / $ITL_COUNT * 1000}")
   fi
-  # tokens = avg generated tokens per request since startup (histogram sum/count)
-  if [ -n "$ITER_COUNT" ] && [ "$ITER_COUNT" != "0" ]; then
-    TOKENS=$(awk "BEGIN {printf \"%d\", $ITER_SUM / $ITER_COUNT}")
-  fi
-  # ctx = live generation tok/s (Δ total generation tokens between polls, 0 when idle)
-  CTX=$(live_gen_tps "$PORT" "$GEN_TOKENS")
+  # tps = live generation tok/s (Δ total generation tokens between polls, 0 when idle)
+  TPS=$(live_gen_tps "$PORT" "$GEN_TOKENS")
 
   STATUS=$(detect_status $PORT)
-  echo "{\"running\":${RUNNING},\"waiting\":${WAITING},\"ttft\":${TTFT_MS},\"itl\":${ITL_MS},\"tokens\":${TOKENS:-0},\"ctx\":${CTX},\"model\":\"${CLEAN_MODEL}\",\"uptime\":${UPTIME},\"status\":\"${STATUS}\"}"
+  echo "{\"running\":${RUNNING},\"waiting\":${WAITING},\"ttft\":${TTFT_MS},\"itl\":${ITL_MS},\"tps\":${TPS},\"model\":\"${CLEAN_MODEL}\",\"uptime\":${UPTIME},\"status\":\"${STATUS}\"}"
   exit 0
 fi
 
@@ -227,20 +215,19 @@ if echo "$RAW" | grep -q '^ds4_'; then
   DS_DECODED=$(echo "$RAW" | grep -E '^ds4_tokens_decoded_total([ {]|$)' | awk '{s += $2} END {if (NR > 0 && s != "") print s}')
   # ~60s window gauges: only trustworthy while a request is in flight
   DS_DECODE=$(echo "$RAW" | grep -E '^ds4_decode_tok_s([ {]|$)' | awk '{s += $2} END {if (NR > 0 && s != "") print s}')
-  DS_PER_STEP=$(echo "$RAW" | grep -E '^ds4_tok_per_step([ {]|$)' | awk '{s += $2} END {if (NR > 0 && s != "") print s}')
 
   DS_RUNNING=${DS_RUNNING:-0}
   ITL_MS=0
   if [ "$(awk -v r="${DS_RUNNING:-0}" 'BEGIN {print (r > 0) ? 1 : 0}')" = "1" ] && [ -n "$DS_DECODE" ]; then
     ITL_MS=$(awk -v d="$DS_DECODE" 'BEGIN {if (d > 0) printf "%d", 1000 / d; else print 0}')
   fi
-  CTX=$(live_gen_tps "$PORT" "$DS_DECODED")
+  TPS=$(live_gen_tps "$PORT" "$DS_DECODED")
 
   STATUS=$(detect_status $PORT)
-  echo "{\"running\":${DS_RUNNING},\"waiting\":0,\"ttft\":0,\"itl\":${ITL_MS},\"tokens\":${DS_PER_STEP:-0},\"ctx\":${CTX},\"model\":\"${CLEAN_MODEL}\",\"uptime\":${DS_UPTIME:-0},\"status\":\"${STATUS}\"}"
+  echo "{\"running\":${DS_RUNNING},\"waiting\":0,\"ttft\":0,\"itl\":${ITL_MS},\"tps\":${TPS},\"model\":\"${CLEAN_MODEL}\",\"uptime\":${DS_UPTIME:-0},\"status\":\"${STATUS}\"}"
   exit 0
 fi
 
 # ── Unknown ───────────────────────────────────────────────
 STATUS=$(detect_status $PORT)
-echo "{\"running\":0,\"waiting\":0,\"ttft\":0,\"itl\":0,\"tokens\":0,\"ctx\":0,\"model\":\"unknown\",\"uptime\":0,\"status\":\"${STATUS}\"}"
+echo "{\"running\":0,\"waiting\":0,\"ttft\":0,\"itl\":0,\"tps\":0,\"model\":\"unknown\",\"uptime\":0,\"status\":\"${STATUS}\"}"

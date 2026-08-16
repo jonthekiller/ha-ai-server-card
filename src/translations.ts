@@ -43,7 +43,7 @@ export const translations: Record<string, TranslationMessages> = {
     perf: {
       running: 'Running',
       waiting: 'Waiting',
-      tok_iter: 'Gen tok/s',
+      tps: 'Gen tok/s',
       ttft: 'TTFT',
       itl: 'ITL',
     },
@@ -85,7 +85,7 @@ export const translations: Record<string, TranslationMessages> = {
     perf: {
       running: 'En cours',
       waiting: 'En attente',
-      tok_iter: 'Gen tok/s',
+      tps: 'Gen tok/s',
       ttft: 'TTFT',
       itl: 'ITL',
     },
