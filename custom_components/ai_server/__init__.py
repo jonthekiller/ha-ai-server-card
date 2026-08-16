@@ -43,12 +43,17 @@ COMMAND_TIMEOUT = 30  # seconds, enforced on the script via `timeout`
 FETCH_TIMEOUT = 35  # seconds, hard Python-level cap
 MAX_LOG_BYTES = 100_000  # response payload cap
 
+# The domain must be declared in configuration.yaml for the component to be
+# set up (no config flow). An empty block (`ai_server:`) is allowed.
 CONFIG_SCHEMA = vol.Schema(
     {
-        DOMAIN: vol.Schema(
-            {
-                vol.Optional("logs_script", default=DEFAULT_LOGS_SCRIPT): cv.string,
-            }
+        DOMAIN: vol.Any(
+            None,
+            vol.Schema(
+                {
+                    vol.Optional("logs_script", default=DEFAULT_LOGS_SCRIPT): cv.string,
+                }
+            ),
         )
     },
     extra=vol.ALLOW_EXTRA,
@@ -71,6 +76,8 @@ SERVICE_GET_LOGS_SCHEMA = vol.Schema(
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the AI Server component from YAML (no config entries)."""
     domain_config = config.get(DOMAIN) or {}
+    if not isinstance(domain_config, dict):
+        domain_config = {}
     logs_script = domain_config.get("logs_script", DEFAULT_LOGS_SCRIPT)
 
     _LOGGER.info(

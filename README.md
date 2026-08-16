@@ -241,14 +241,14 @@ The `logs_target` value is simply the **Docker container name** on the LLM serve
 
 ### 1. Install the `ai_server` integration (one-time, HA-side only)
 
-Copy `custom_components/ai_server/` to `/config/custom_components/ai_server/` and restart HA. It exposes the `ai_server.get_logs` service which fetches the container logs and returns them to the card.
-
-Optional override in `configuration.yaml`:
+Copy `custom_components/ai_server/` to `/config/custom_components/ai_server/`, then **declare it in `configuration.yaml`** (the component has no config flow, so HA only sets it up when the YAML block exists) and restart HA. It exposes the `ai_server.get_logs` service which fetches the container logs and returns them to the card.
 
 ```yaml
 ai_server:
-  logs_script: /config/scripts/llm_logs.sh   # default
+  logs_script: /config/scripts/llm_logs.sh   # optional, default
 ```
+
+**Warning:** without the `ai_server:` block the integration is silently skipped at boot and the card shows "Service ai_server.get_logs not found".
 
 ### 2. Deploy the log script
 
