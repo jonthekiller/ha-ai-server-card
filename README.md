@@ -125,6 +125,7 @@ services:
     stop_service: shell_command.service_1_stop
     restart_service: shell_command.service_1_restart
     logs_target: my-model-container   # Docker container name — Log viewer (requires the ai_server integration)
+    # logs_lines: 300                  # optional: number of log lines to fetch (1-1000, default 200)
 options:
   refresh_interval: 15
   compact: true
@@ -175,6 +176,7 @@ In the visual editor, use the "Host Custom Actions" section. The icon field auto
 | `services[].stop_service` | string | — | HA service to stop |
 | `services[].restart_service` | string | — | HA service to restart |
 | `services[].logs_target` | string | — | Docker container name on the LLM server — the Logs button opens the full-width log modal |
+| `services[].logs_lines` | number | 200 | Number of log lines to fetch (1-1000; out-of-range values fall back to 200) |
 
 ### Display Options
 
@@ -262,7 +264,7 @@ Usage: llm_logs.sh <container> [lines]   # lines default 200, max 1000
 
 ### 3. Configure the card
 
-Set `logs_target` to the Docker container name on each service (or in the visual editor, **Actions tab → Logs container**).
+Set `logs_target` to the Docker container name on each service (or in the visual editor, **Actions tab → Logs container**). Optionally set `logs_lines` to the number of lines to fetch (1-1000, default 200 — **Actions tab → Logs lines**).
 
 **Note:** the modal shows an inline error if the integration isn't installed yet — install it and restart HA first.
 
@@ -270,6 +272,7 @@ Set `logs_target` to the Docker container name on each service (or in the visual
 
 ### v1.3.1
 - Log Viewer: lightweight syntax highlighting (levels, timestamps, URLs, JSON, numbers, error keywords — no external dependency), client-side line filter with match count, newest/oldest order toggle (newest-first by default)
+- New `services[].logs_lines` option — number of log lines to fetch per service (1-1000, default 200, editor: Actions tab → Logs lines)
 - Fix: `ai_server.get_logs` crashed with `'typing.TypeAliasType' object is not callable` — `ServiceResponse` is a PEP 695 alias in recent HA core and not callable, the handler now returns plain dicts
 
 ### v1.3.0

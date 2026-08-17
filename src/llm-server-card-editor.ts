@@ -664,6 +664,21 @@ export class LlmServerCardEditor extends HTMLElement {
         (v) => this._setService(idx, 'logs_target', v.trim() || undefined),
       ),
     );
+    container.appendChild(
+      this._makeField(
+        'Logs lines (1-1000, default 200)',
+        (service as any).logs_lines != null ? String(service.logs_lines) : '',
+        (v) => {
+          const n = Math.round(Number(v));
+          this._setService(
+            idx,
+            'logs_lines',
+            Number.isFinite(n) && n > 0 ? Math.min(1000, n) : undefined,
+          );
+        },
+        'number',
+      ),
+    );
 
     const hint = document.createElement('div');
     hint.className = 'label';

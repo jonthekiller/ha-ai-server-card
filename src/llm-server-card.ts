@@ -71,6 +71,7 @@ export class LlmServerCard extends LitElement {
     loading: boolean;
     filter: string;
     reversed: boolean;
+    lines?: number;
   };
   private _refreshInterval?: number;
   private _pendingStatuses = new Map<string, { status: ServiceStatus; timer: number }>();
@@ -676,12 +677,20 @@ export class LlmServerCard extends LitElement {
 
   private _openLogs(service: ServiceConfig): void {
     if (!service.logs_target) return;
+    // Clamp to the range enforced by the ai_server service schema (1-1000);
+    // out-of-range/undefined → omit, the service falls back to its default (200).
+    const rawLines = service.logs_lines;
+    const lines =
+      rawLines !== undefined && rawLines >= 1 && rawLines <= 1000
+        ? Math.round(rawLines)
+        : undefined;
     this._logModal = {
       target: service.logs_target,
       serviceName: service.name,
       loading: true,
       filter: '',
       reversed: true, // newest lines first by default
+      lines,
     };
     this.requestUpdate();
     void this._fetchLogs();
@@ -697,7 +706,10 @@ export class LlmServerCard extends LitElement {
         type: 'call_service',
         domain: 'ai_server',
         service: 'get_logs',
-        service_data: { target: modal.target },
+        service_data: {
+          target: modal.target,
+          ...(modal.lines !== undefined ? { lines: modal.lines } : {}),
+        },
         return_response: true,
       });
       if (seq !== this._logFetchSeq || !this._logModal) return;

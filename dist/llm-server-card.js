@@ -1716,7 +1716,7 @@ const cardStyles = i$4`
 const CARD_NAME = "llm-server-card";
 const EDITOR_NAME = "llm-server-card-editor";
 const DEFAULT_REFRESH_INTERVAL = 30;
-const CARD_VERSION = "2026-08-16-22:26:39";
+const CARD_VERSION = "2026-08-17-07:48:24";
 function getMetricColorClass(value) {
   if (value >= 90) return "critical";
   if (value >= 75) return "warning";
@@ -2545,6 +2545,21 @@ let LlmServerCardEditor = class extends HTMLElement {
         (v2) => this._setService(idx, "logs_target", v2.trim() || void 0)
       )
     );
+    container.appendChild(
+      this._makeField(
+        "Logs lines (1-1000, default 200)",
+        service.logs_lines != null ? String(service.logs_lines) : "",
+        (v2) => {
+          const n3 = Math.round(Number(v2));
+          this._setService(
+            idx,
+            "logs_lines",
+            Number.isFinite(n3) && n3 > 0 ? Math.min(1e3, n3) : void 0
+          );
+        },
+        "number"
+      )
+    );
     const hint = document.createElement("div");
     hint.className = "label";
     hint.style.marginBottom = "8px";
@@ -3357,13 +3372,16 @@ let LlmServerCard = class extends i$1 {
   /* ── Log viewer ─────────────────────────────────── */
   _openLogs(service) {
     if (!service.logs_target) return;
+    const rawLines = service.logs_lines;
+    const lines = rawLines !== void 0 && rawLines >= 1 && rawLines <= 1e3 ? Math.round(rawLines) : void 0;
     this._logModal = {
       target: service.logs_target,
       serviceName: service.name,
       loading: true,
       filter: "",
-      reversed: true
+      reversed: true,
       // newest lines first by default
+      lines
     };
     this.requestUpdate();
     void this._fetchLogs();
@@ -3377,7 +3395,10 @@ let LlmServerCard = class extends i$1 {
         type: "call_service",
         domain: "ai_server",
         service: "get_logs",
-        service_data: { target: modal.target },
+        service_data: {
+          target: modal.target,
+          ...modal.lines !== void 0 ? { lines: modal.lines } : {}
+        },
         return_response: true
       });
       if (seq !== this._logFetchSeq || !this._logModal) return;
