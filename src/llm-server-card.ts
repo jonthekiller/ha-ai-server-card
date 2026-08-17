@@ -18,6 +18,7 @@ import {
   parseService,
   formatUptime,
   getMetricColorClass,
+  highlightLogLine,
 } from './helpers';
 import { translations, getLocale, formatMessage, TranslationMessages } from './translations';
 // Ensure editor custom element is registered and bundled
@@ -43,9 +44,15 @@ interface HomeAssistant {
   states: Record<string, HassEntity>;
   localize: (key: string) => string;
   callService(domain: string, service: string, data?: Record<string, unknown>): Promise<void>;
+  callWS(message: Record<string, unknown>): Promise<unknown>;
   translate: string;
   language: string;
   locale?: { language?: string };
+}
+
+interface LogFetchResponse {
+  logs?: string | null;
+  error?: string | null;
 }
 
 @customElement(CARD_NAME)
@@ -56,11 +63,28 @@ export class LlmServerCard extends LitElement {
   @state() private _refreshing = false;
   @state() private _toast?: { message: string; type: 'success' | 'error' };
   @state() private _lastUpdate = Date.now();
+  @state() private _logModal?: {
+    target: string;
+    serviceName: string;
+    logs?: string;
+    error?: string;
+    loading: boolean;
+    filter: string;
+    reversed: boolean;
+    lines?: number;
+  };
   private _refreshInterval?: number;
   private _pendingStatuses = new Map<string, { status: ServiceStatus; timer: number }>();
   private _expandedServices = new Map<string, boolean>();
   private _changedServices = new Set<string>();
   private _previousServiceStatuses = new Map<string, ServiceStatus>();
+  private _logFetchSeq = 0;
+
+  private _onKeydown = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape' && this._logModal) {
+      this._closeLogs();
+    }
+  };
 
   private get _messages(): TranslationMessages {
     const lang = getLocale(this.hass?.language ?? '');
@@ -184,6 +208,7 @@ export class LlmServerCard extends LitElement {
         ${this._renderServerActions(server)}
         ${this._renderServices(services, options!)} ${this._toast ? this._renderToast() : ''}
       </ha-card>
+      ${this._logModal ? this._renderLogModal() : ''}
     `;
   }
 
@@ -522,15 +547,18 @@ export class LlmServerCard extends LitElement {
         ),
       );
     }
-    if (service.logs_service) {
+    if (service.logs_target) {
       actions.push(
-        this._renderActionButton(
-          this._messages.action.logs,
-          'mdi:text-box',
-          service.logs_service,
-          false,
-          service,
-        ),
+        html`
+          <ha-icon-button
+            .label="${this._messages.action.logs}"
+            title="${this._messages.action.logs}"
+            @click=${() => this._openLogs(service)}
+            @click.stop
+          >
+            <ha-icon icon="mdi:text-box"></ha-icon>
+          </ha-icon-button>
+        `,
       );
     }
     if (actions.length === 0) return html``;
@@ -645,6 +673,216 @@ export class LlmServerCard extends LitElement {
     }
   }
 
+  /* ── Log viewer ─────────────────────────────────── */
+
+  private _openLogs(service: ServiceConfig): void {
+    if (!service.logs_target) return;
+    // Clamp to the range enforced by the ai_server service schema (1-1000);
+    // out-of-range/undefined → omit, the service falls back to its default (200).
+    const rawLines = service.logs_lines;
+    const lines =
+      rawLines !== undefined && rawLines >= 1 && rawLines <= 1000
+        ? Math.round(rawLines)
+        : undefined;
+    this._logModal = {
+      target: service.logs_target,
+      serviceName: service.name,
+      loading: true,
+      filter: '',
+      reversed: true, // newest lines first by default
+      lines,
+    };
+    this.requestUpdate();
+    void this._fetchLogs();
+  }
+
+  private async _fetchLogs(): Promise<void> {
+    const modal = this._logModal;
+    if (!modal || !this.hass) return;
+    const seq = ++this._logFetchSeq;
+
+    try {
+      const res = await this.hass.callWS({
+        type: 'call_service',
+        domain: 'ai_server',
+        service: 'get_logs',
+        service_data: {
+          target: modal.target,
+          ...(modal.lines !== undefined ? { lines: modal.lines } : {}),
+        },
+        return_response: true,
+      });
+      if (seq !== this._logFetchSeq || !this._logModal) return;
+
+      const payload = (res as { response?: LogFetchResponse } | null)?.response;
+      const logs = payload?.logs?.trim() ? payload.logs : undefined;
+      const remoteError = payload?.error?.trim() ? payload.error : undefined;
+
+      this._logModal = {
+        ...this._logModal,
+        loading: false,
+        logs,
+        error: remoteError ?? (logs ? undefined : this._messages.log_modal.empty),
+      };
+    } catch (err) {
+      if (seq !== this._logFetchSeq || !this._logModal) return;
+      console.error('Failed to fetch logs:', err);
+      const msg = err instanceof Error ? err.message : String(err);
+      const error =
+        /unknown command|not found|unknown service/i.test(msg)
+          ? formatMessage(this._messages, 'log_modal', 'not_installed')
+          : msg;
+      this._logModal = { ...this._logModal, loading: false, logs: undefined, error };
+    }
+    this._resetLogScroll();
+    this.requestUpdate();
+  }
+
+  private _setLogFilter(value: string): void {
+    const m = this._logModal;
+    if (!m) return;
+    this._logModal = { ...m, filter: value };
+    this._resetLogScroll();
+  }
+
+  private _toggleLogReverse(): void {
+    const m = this._logModal;
+    if (!m) return;
+    this._logModal = { ...m, reversed: !m.reversed };
+    this._resetLogScroll();
+  }
+
+  private _resetLogScroll(): void {
+    void this.updateComplete.then(() => {
+      this.shadowRoot?.querySelector<HTMLElement>('.log-scroll')?.scrollTo({ top: 0 });
+    });
+  }
+
+  /** Split logs into lines, apply the client-side filter and optional reversal. */
+  private _logLines(logs: string): { shown: string[]; total: number; filtered: boolean } {
+    const filter = (this._logModal?.filter ?? '').trim().toLowerCase();
+    const all = logs.split('\n');
+    const lines = filter ? all.filter((l) => l.toLowerCase().includes(filter)) : all;
+    return {
+      shown: this._logModal?.reversed ? lines.slice().reverse() : lines,
+      total: all.length,
+      filtered: filter !== '',
+    };
+  }
+
+  private _closeLogs(): void {
+    this._logFetchSeq++;
+    this._logModal = undefined;
+    this.requestUpdate();
+  }
+
+  private _renderLogModal(): TemplateResult {
+    const m = this._logModal!;
+    const mts = this._messages.log_modal;
+    const lines = m.logs ? this._logLines(m.logs) : undefined;
+    const canView = !!m.logs && !m.loading;
+    return html`
+      <div
+        class="log-modal"
+        @click=${(e: Event) => {
+          if (e.target === e.currentTarget) this._closeLogs();
+        }}
+      >
+        <div class="log-modal-box">
+          <div class="log-modal-header">
+            <div class="log-modal-title">
+              <ha-icon icon="mdi:console-line"></ha-icon>
+              <span
+                >${formatMessage(this._messages, 'log_modal', 'title', {
+                  name: m.serviceName,
+                })}</span
+              >
+            </div>
+            <div class="log-modal-actions">
+              <button
+                class="log-modal-btn"
+                ?disabled=${m.loading}
+                @click=${() => this._fetchLogs()}
+              >
+                <ha-icon icon="mdi:refresh" class=${classMap({ spinning: m.loading })}></ha-icon>
+                <span>${mts.refresh}</span>
+              </button>
+              <button class="log-modal-btn" @click=${() => this._closeLogs()}>
+                <ha-icon icon="mdi:close"></ha-icon>
+                <span>${mts.close}</span>
+              </button>
+            </div>
+          </div>
+          <div class="log-modal-toolbar">
+            <div class="log-filter-wrap">
+              <ha-icon icon="mdi:magnify"></ha-icon>
+              <input
+                class="log-filter"
+                type="text"
+                placeholder=${mts.filter_placeholder}
+                value=${m.filter}
+                ?disabled=${!canView}
+                @input=${(e: Event) =>
+                  this._setLogFilter((e.target as HTMLInputElement).value)}
+              />
+              ${m.filter
+                ? html`<button class="log-filter-clear" @click=${() => this._setLogFilter('')}
+                    ><ha-icon icon="mdi:close-circle"></ha-icon></button>`
+                : ''}
+            </div>
+            <div class="log-modal-tools">
+              ${canView && lines
+                ? html`<span class="log-count"
+                    >${lines.filtered
+                      ? `${lines.shown.length}/${lines.total}`
+                      : lines.total}</span
+                  >`
+                : ''}
+              <button
+                class="log-modal-btn"
+                ?active=${m.reversed}
+                ?disabled=${!canView}
+                title=${m.reversed ? mts.oldest_first : mts.newest_first}
+                @click=${() => this._toggleLogReverse()}
+              >
+                <ha-icon icon="mdi:swap-vertical"></ha-icon>
+                <span>${m.reversed ? mts.oldest_first : mts.newest_first}</span>
+              </button>
+            </div>
+          </div>
+          <div class="log-modal-body">
+            ${m.error && m.logs
+              ? html`<div class="log-modal-error-banner">
+                  <ha-icon icon="mdi:alert-circle"></ha-icon>
+                  <span>${m.error}</span>
+                </div>`
+              : ''}
+            <div class="log-scroll">
+              ${m.loading
+                ? html`<div class="log-modal-loading">
+                    <div class="loading-spinner"></div>
+                    <span>${mts.loading}</span>
+                  </div>`
+                : m.logs && lines
+                  ? lines.shown.length
+                    ? html`<pre class="log-modal-content"
+                          >${lines.shown.map((line) => [highlightLogLine(line), '\n'])}</pre
+                        >`
+                    : html`<div class="log-modal-empty">
+                        <ha-icon icon="mdi:magnify-scope-remove"></ha-icon>
+                        <span>${mts.no_matches}</span>
+                      </div>`
+                  : html`<div class="log-modal-empty">
+                      <ha-icon icon="mdi:file-cancel-outline"></ha-icon>
+                      <span>${m.error ?? mts.empty}</span>
+                    </div>`}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   private _showToast(message: string, type: 'success' | 'error'): void {
     this._toast = { message, type };
     setTimeout(() => {
@@ -706,10 +944,12 @@ export class LlmServerCard extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    window.addEventListener('keydown', this._onKeydown);
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    window.removeEventListener('keydown', this._onKeydown);
     if (this._refreshInterval) {
       clearInterval(this._refreshInterval);
     }

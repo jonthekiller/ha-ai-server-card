@@ -769,4 +769,333 @@ export const cardStyles = css`
       transform: translateY(0);
     }
   }
+
+  /* === Log viewer modal === */
+  .log-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: color-mix(in srgb, #000 55%, transparent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    animation: toast-fade-in 0.2s ease-out;
+  }
+
+  .log-modal-box {
+    display: flex;
+    flex-direction: column;
+    width: min(1100px, 100%);
+    height: min(75vh, 800px);
+    background: var(--primary-background-color, #1e1e1e);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  }
+
+  .log-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--divider-color, rgba(0, 0, 0, 0.2));
+    flex-shrink: 0;
+  }
+
+  .log-modal-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--primary-text-color, #fff);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .log-modal-title ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+    color: var(--primary-color, #03a9f4);
+  }
+
+  .log-modal-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .log-modal-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    font-family: inherit;
+    cursor: pointer;
+    color: var(--secondary-text-color, #aaa);
+    background: color-mix(in srgb, var(--primary-text-color, #fff) 8%, transparent);
+    transition:
+      background 0.2s ease,
+      color 0.2s ease;
+  }
+
+  .log-modal-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--primary-text-color, #fff) 16%, transparent);
+    color: var(--primary-text-color, #fff);
+  }
+
+  .log-modal-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .log-modal-btn ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+  }
+
+  .log-modal-btn ha-icon.spinning {
+    animation: spin 1s linear infinite;
+  }
+
+  .log-modal-btn[active] {
+    background: color-mix(in srgb, var(--primary-color, #03a9f4) 25%, transparent);
+    color: var(--primary-color, #03a9f4);
+  }
+
+  .log-modal-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--divider-color, rgba(0, 0, 0, 0.2));
+    flex-shrink: 0;
+  }
+
+  .log-filter-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    max-width: 420px;
+  }
+
+  .log-filter-wrap > ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
+    color: var(--secondary-text-color, #aaa);
+  }
+
+  .log-filter {
+    width: 100%;
+    min-width: 0;
+    padding: 6px 26px 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--divider-color, rgba(0, 0, 0, 0.2));
+    background: color-mix(in srgb, var(--primary-text-color, #fff) 6%, transparent);
+    color: var(--primary-text-color, #fff);
+    font-family: inherit;
+    font-size: 0.78rem;
+    outline: none;
+    transition: border-color 0.2s ease;
+  }
+
+  .log-filter::placeholder {
+    color: var(--secondary-text-color, #aaa);
+    opacity: 0.8;
+  }
+
+  .log-filter:focus {
+    border-color: var(--primary-color, #03a9f4);
+  }
+
+  .log-filter:disabled {
+    opacity: 0.4;
+  }
+
+  .log-filter-clear {
+    position: absolute;
+    right: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--secondary-text-color, #aaa);
+    cursor: pointer;
+  }
+
+  .log-filter-clear:hover {
+    color: var(--primary-text-color, #fff);
+  }
+
+  .log-modal-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .log-count {
+    font-size: 0.72rem;
+    font-family: var(--font-family-monospace, 'SFMono-Regular', Consolas, monospace);
+    color: var(--secondary-text-color, #aaa);
+    white-space: nowrap;
+  }
+
+  .log-modal-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .log-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 12px 16px 16px;
+  }
+
+  .log-modal-content {
+    margin: 0;
+    font-family: var(--font-family-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono',
+      Menlo, monospace);
+    font-size: 0.72rem;
+    line-height: 1.55;
+    color: var(--primary-text-color, #d4d4d4);
+    white-space: pre-wrap;
+    word-break: break-word;
+    background: transparent;
+  }
+
+  /* Log token highlighting */
+  .log-ts {
+    color: #7d8590;
+  }
+
+  .log-lvl {
+    font-weight: 600;
+  }
+
+  .log-lvl-error,
+  .log-lvl-fatal,
+  .log-lvl-critical,
+  .log-lvl-severe {
+    color: #f85149;
+  }
+
+  .log-lvl-warn {
+    color: #e3b341;
+  }
+
+  .log-lvl-info {
+    color: #58a6ff;
+  }
+
+  .log-lvl-debug,
+  .log-lvl-trace {
+    color: #8b949e;
+  }
+
+  .log-url {
+    color: #58a6ff;
+  }
+
+  .log-key {
+    color: #7ee0e2;
+  }
+
+  .log-str {
+    color: #95d5a5;
+  }
+
+  .log-num {
+    color: #d2b48c;
+  }
+
+  .log-err {
+    color: #f85149;
+  }
+
+  .log-modal-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    height: 100%;
+    color: var(--secondary-text-color, #aaa);
+    font-size: 0.85rem;
+  }
+
+  .log-modal-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 100%;
+    color: var(--secondary-text-color, #aaa);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+
+  .log-modal-empty ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+  }
+
+  .log-modal-error-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    background: color-mix(in srgb, #f44336 12%, transparent);
+    color: #f44336;
+  }
+
+  .log-modal-error-banner ha-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    color: #f44336;
+  }
 `;

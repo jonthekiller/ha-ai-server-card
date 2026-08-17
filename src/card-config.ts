@@ -25,7 +25,11 @@ export interface ServiceConfig {
   start_service?: string;
   stop_service?: string;
   restart_service?: string;
-  logs_service?: string;
+  // Docker container name on the LLM server — the Logs button opens a
+  // full-width log modal (requires the `ai_server` HA integration).
+  logs_target?: string;
+  // Number of log lines to fetch (1-1000, default 200 — enforced by the service)
+  logs_lines?: number;
   // Style
   icon?: string;
   color?: string;

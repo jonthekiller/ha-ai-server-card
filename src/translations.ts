@@ -52,6 +52,19 @@ export const translations: Record<string, TranslationMessages> = {
       ram: 'RAM',
       temp: 'Temp',
     },
+    log_modal: {
+      title: 'Logs — {name}',
+      loading: 'Fetching logs…',
+      empty: 'No log output',
+      refresh: 'Refresh',
+      close: 'Close',
+      not_installed:
+        'Logs unavailable — install the "ai_server" HA integration and restart HA to enable the log viewer.',
+      filter_placeholder: 'Filter lines…',
+      no_matches: 'No lines match this filter',
+      newest_first: 'Newest first',
+      oldest_first: 'Oldest first',
+    },
   },
   fr: {
     status: {
@@ -93,6 +106,19 @@ export const translations: Record<string, TranslationMessages> = {
       gpu: 'GPU',
       ram: 'Mémoire',
       temp: 'Temp',
+    },
+    log_modal: {
+      title: 'Logs — {name}',
+      loading: 'Récupération des logs…',
+      empty: 'Aucune sortie log',
+      refresh: 'Actualiser',
+      close: 'Fermer',
+      not_installed:
+        'Logs indisponibles — installez l’intégration HA « ai_server » puis redémarrez HA pour activer le viewer.',
+      filter_placeholder: 'Filtrer les lignes…',
+      no_matches: 'Aucune ligne ne correspond au filtre',
+      newest_first: 'Récents d’abord',
+      oldest_first: 'Anciens d’abord',
     },
   },
 };

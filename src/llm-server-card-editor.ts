@@ -650,9 +650,40 @@ export class LlmServerCardEditor extends HTMLElement {
 
   private _tabActions(service: ServiceConfig, idx: number): HTMLDivElement {
     const container = document.createElement('div');
+
+    // Log viewer (requires the ai_server HA integration — target = Docker container name)
+    const logHint = document.createElement('div');
+    logHint.className = 'label';
+    logHint.style.cssText = 'margin-bottom:4px;margin-top:4px;';
+    logHint.textContent = 'Log viewer (opens a full-width modal — Docker container name on the LLM server)';
+    container.appendChild(logHint);
+    container.appendChild(
+      this._makeField(
+        'Logs container (leave blank to hide)',
+        (service as any).logs_target ?? '',
+        (v) => this._setService(idx, 'logs_target', v.trim() || undefined),
+      ),
+    );
+    container.appendChild(
+      this._makeField(
+        'Logs lines (1-1000, default 200)',
+        (service as any).logs_lines != null ? String(service.logs_lines) : '',
+        (v) => {
+          const n = Math.round(Number(v));
+          this._setService(
+            idx,
+            'logs_lines',
+            Number.isFinite(n) && n > 0 ? Math.min(1000, n) : undefined,
+          );
+        },
+        'number',
+      ),
+    );
+
     const hint = document.createElement('div');
     hint.className = 'label';
     hint.style.marginBottom = '8px';
+    hint.style.marginTop = '8px';
     hint.textContent = 'Service calls (HA service id) — leave blank to hide.';
     container.appendChild(hint);
 
@@ -662,7 +693,6 @@ export class LlmServerCardEditor extends HTMLElement {
       ['start_service', 'Start'],
       ['stop_service', 'Stop'],
       ['restart_service', 'Restart'],
-      ['logs_service', 'Logs'],
     ].forEach(([key, label]) => {
       grid.appendChild(
         this._serviceField(label, (service as any)[key] ?? '', key, (v) =>
@@ -797,7 +827,7 @@ export class LlmServerCardEditor extends HTMLElement {
     if (!this.hass?.services) return [];
     const out: string[] = [];
     const domains = Object.keys(this.hass.services);
-    const keyword = action.split('_')[0]; // 'start', 'stop', 'restart', 'logs'
+    const keyword = action.split('_')[0]; // 'start', 'stop', 'restart'
     for (const domain of domains) {
       const methods = Object.keys(this.hass.services[domain]);
       for (const method of methods) {

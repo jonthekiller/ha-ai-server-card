@@ -1,0 +1,10 @@
+{
+  "domain": "ai_server",
+  "name": "AI Server",
+  "version": "1.0.0",
+  "documentation": "https://jonthekiller.synology.me:3002/jonthekiller/ha-ai-server-card",
+  "issue_tracker": "https://jonthekiller.synology.me:3002/jonthekiller/ha-ai-server-card/issues",
+  "codeowners": ["@jonthekiller"],
+  "dependencies": [],
+  "requirements": []
+}
