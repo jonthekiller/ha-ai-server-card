@@ -1716,7 +1716,7 @@ const cardStyles = i$4`
 const CARD_NAME = "llm-server-card";
 const EDITOR_NAME = "llm-server-card-editor";
 const DEFAULT_REFRESH_INTERVAL = 30;
-const CARD_VERSION = "2026-08-17-07:48:24";
+const CARD_VERSION = "2026-08-26-08:06:57";
 function getMetricColorClass(value) {
   if (value >= 90) return "critical";
   if (value >= 75) return "warning";
@@ -3099,9 +3099,10 @@ let LlmServerCard = class extends i$1 {
         </div>
       `;
     }
+    const ordered = services.map((s2) => ({ s: s2, rank: this._getServiceStatus(s2) === "running" ? 0 : 1 })).sort((a2, b2) => a2.rank - b2.rank).map(({ s: s2 }) => s2);
     return b`
       <div class="services-grid ${e({ compact: !!options.compact })}">
-        ${services.map((service) => this._renderServiceCard(service, options))}
+        ${ordered.map((service) => this._renderServiceCard(service, options))}
       </div>
     `;
   }

@@ -348,9 +348,15 @@ export class LlmServerCard extends LitElement {
       `;
     }
 
+    // Running services first (stable sort keeps relative order for ties)
+    const ordered = services
+      .map((s) => ({ s, rank: this._getServiceStatus(s) === 'running' ? 0 : 1 }))
+      .sort((a, b) => a.rank - b.rank)
+      .map(({ s }) => s);
+
     return html`
       <div class="services-grid ${classMap({ compact: !!options.compact })}">
-        ${services.map((service) => this._renderServiceCard(service, options))}
+        ${ordered.map((service) => this._renderServiceCard(service, options))}
       </div>
     `;
   }
