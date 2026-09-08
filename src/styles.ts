@@ -85,6 +85,15 @@ export const cardStyles = css`
     margin-top: 0;
   }
 
+  .server-ip {
+    margin-left: auto;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--secondary-text-color, #757575);
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
   .server-metric-item {
     display: flex;
     flex-direction: column;

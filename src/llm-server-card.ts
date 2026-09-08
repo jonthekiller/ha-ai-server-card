@@ -208,7 +208,7 @@ export class LlmServerCard extends LitElement {
 
     // Phase 1: server headers + metrics + actions (top)
     const serverBars: TemplateResult[] = servers.map((server, i) => html`
-      ${multiServer ? html`<div class="server-section-header"><span>${server.name}</span></div>` : ''}
+      ${multiServer ? this._renderServerSectionHeader(server) : ''}
       ${server.metrics && options!.show_server_metrics !== false
         ? this._renderServerMetrics(server.metrics, options!)
         : ''}
@@ -220,7 +220,7 @@ export class LlmServerCard extends LitElement {
       const svcs = servicesForServer(this._config!.services, i, servers.length);
       if (svcs.length === 0) return html``;
       return html`
-        ${multiServer ? html`<div class="server-section-header"><span>${server.name}</span></div>` : ''}
+        ${multiServer ? this._renderServerSectionHeader(server) : ''}
         ${this._renderServices(svcs, options!)}
       `;
     });
@@ -365,6 +365,15 @@ export class LlmServerCard extends LitElement {
             <ha-icon icon="mdi:refresh"></ha-icon>
           </button>
         </div>
+      </div>
+    `;
+  }
+
+  private _renderServerSectionHeader(server: ServerConfig) {
+    return html`
+      <div class="server-section-header">
+        <span>${server.name}</span>
+        ${server.ip ? html`<span class="server-ip">${server.ip}</span>` : ''}
       </div>
     `;
   }

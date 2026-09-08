@@ -699,6 +699,15 @@ const cardStyles = i$4`
     margin-top: 0;
   }
 
+  .server-ip {
+    margin-left: auto;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--secondary-text-color, #757575);
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
   .server-metric-item {
     display: flex;
     flex-direction: column;
@@ -1736,7 +1745,7 @@ const cardStyles = i$4`
 const CARD_NAME = "llm-server-card";
 const EDITOR_NAME = "llm-server-card-editor";
 const DEFAULT_REFRESH_INTERVAL = 30;
-const CARD_VERSION = "2026-09-08-20:01:19";
+const CARD_VERSION = "2026-09-08-20:13:41";
 function getMetricColorClass(value) {
   if (value >= 90) return "critical";
   if (value >= 75) return "warning";
@@ -3144,7 +3153,7 @@ let LlmServerCard = class extends i$1 {
     const servers = normalizeServers(this._config);
     const multiServer = servers.length > 1;
     const serverBars = servers.map((server, i3) => b`
-      ${multiServer ? b`<div class="server-section-header"><span>${server.name}</span></div>` : ""}
+      ${multiServer ? this._renderServerSectionHeader(server) : ""}
       ${server.metrics && options.show_server_metrics !== false ? this._renderServerMetrics(server.metrics, options) : ""}
       ${this._renderServerActions(server)}
     `);
@@ -3152,7 +3161,7 @@ let LlmServerCard = class extends i$1 {
       const svcs = servicesForServer(this._config.services, i3, servers.length);
       if (svcs.length === 0) return b``;
       return b`
-        ${multiServer ? b`<div class="server-section-header"><span>${server.name}</span></div>` : ""}
+        ${multiServer ? this._renderServerSectionHeader(server) : ""}
         ${this._renderServices(svcs, options)}
       `;
     });
@@ -3279,6 +3288,14 @@ let LlmServerCard = class extends i$1 {
             <ha-icon icon="mdi:refresh"></ha-icon>
           </button>
         </div>
+      </div>
+    `;
+  }
+  _renderServerSectionHeader(server) {
+    return b`
+      <div class="server-section-header">
+        <span>${server.name}</span>
+        ${server.ip ? b`<span class="server-ip">${server.ip}</span>` : ""}
       </div>
     `;
   }
