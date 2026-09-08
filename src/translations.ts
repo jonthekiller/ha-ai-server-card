@@ -25,6 +25,7 @@ export const translations: Record<string, TranslationMessages> = {
       now: 'now',
       seconds_ago: '{n}s ago',
       minutes_ago: '{n}m ago',
+      title_default: 'AI Servers',
     },
     toast: {
       start: '{name}: Start',
@@ -80,6 +81,7 @@ export const translations: Record<string, TranslationMessages> = {
       now: 'maintenant',
       seconds_ago: 'il y a {n}s',
       minutes_ago: 'il y a {n}min',
+      title_default: 'Serveurs AI',
     },
     toast: {
       start: '{name} : Démarrage',

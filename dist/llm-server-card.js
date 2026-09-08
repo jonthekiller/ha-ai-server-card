@@ -679,6 +679,26 @@ const cardStyles = i$4`
     border-bottom: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
   }
 
+  /* === Multi-server section header === */
+  .server-section-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px 6px;
+    margin-top: 4px;
+    border-top: 2px solid var(--divider-color, rgba(0, 0, 0, 0.1));
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--primary-text-color, #212121);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .server-section-header:first-of-type {
+    border-top: none;
+    margin-top: 0;
+  }
+
   .server-metric-item {
     display: flex;
     flex-direction: column;
@@ -1716,7 +1736,7 @@ const cardStyles = i$4`
 const CARD_NAME = "llm-server-card";
 const EDITOR_NAME = "llm-server-card-editor";
 const DEFAULT_REFRESH_INTERVAL = 30;
-const CARD_VERSION = "2026-08-26-08:06:57";
+const CARD_VERSION = "2026-09-08-20:01:19";
 function getMetricColorClass(value) {
   if (value >= 90) return "critical";
   if (value >= 75) return "warning";
@@ -1795,6 +1815,21 @@ function highlightLogLine(line) {
   if (last < line.length) parts.push(b`${line.slice(last)}`);
   return b`${parts}`;
 }
+function normalizeServers(config) {
+  if (config.servers && config.servers.length > 0) {
+    return config.servers;
+  }
+  if (config.server) {
+    return [config.server];
+  }
+  return [{ name: config.title || "Server" }];
+}
+function servicesForServer(services, serverIndex, totalServers) {
+  return services.filter((s2) => {
+    const idx = s2.server_index ?? 0;
+    return (idx >= 0 && idx < totalServers ? idx : 0) === serverIndex;
+  });
+}
 const translations = {
   en: {
     status: {
@@ -1809,7 +1844,8 @@ const translations = {
       refresh: "Refresh",
       now: "now",
       seconds_ago: "{n}s ago",
-      minutes_ago: "{n}m ago"
+      minutes_ago: "{n}m ago",
+      title_default: "AI Servers"
     },
     toast: {
       start: "{name}: Start",
@@ -1863,7 +1899,8 @@ const translations = {
       refresh: "Actualiser",
       now: "maintenant",
       seconds_ago: "il y a {n}s",
-      minutes_ago: "il y a {n}min"
+      minutes_ago: "il y a {n}min",
+      title_default: "Serveurs AI"
     },
     toast: {
       start: "{name} : Démarrage",
@@ -2088,7 +2125,8 @@ let LlmServerCardEditor = class extends HTMLElement {
   setConfig(config) {
     this._lastConfigId++;
     const cloned = deepClone(config);
-    if (!cloned.server) cloned.server = defaultServer();
+    const isMulti = Array.isArray(cloned.servers) && cloned.servers.length > 0;
+    if (!isMulti && !cloned.server) cloned.server = defaultServer();
     if (!Array.isArray(cloned.services) || cloned.services.length === 0) {
       cloned.services = [defaultService(1)];
       this._expandedServices.clear();
@@ -2104,8 +2142,13 @@ let LlmServerCardEditor = class extends HTMLElement {
       });
     }
     if (!cloned.options) cloned.options = defaultOptions();
-    if (!cloned.server.metrics) {
+    if (!isMulti && cloned.server && !cloned.server.metrics) {
       cloned.server.metrics = {};
+    }
+    if (isMulti) {
+      cloned.servers.forEach((srv) => {
+        if (!srv.metrics) srv.metrics = {};
+      });
     }
     this._config = cloned;
     this._render();
@@ -2149,6 +2192,45 @@ let LlmServerCardEditor = class extends HTMLElement {
     this._config.services = services;
     this._fireConfigChanged();
   }
+  /* ── Multi-server mutation helpers ──────────── */
+  _setServerEntry(idx, key, value) {
+    const servers = [...this._config.servers || []];
+    servers[idx] = { ...servers[idx], [key]: value };
+    this._config.servers = servers;
+    this._fireConfigChanged();
+  }
+  _setServerEntryMetric(idx, key, value) {
+    const servers = [...this._config.servers || []];
+    servers[idx] = {
+      ...servers[idx],
+      metrics: { ...servers[idx].metrics || {}, [key]: value }
+    };
+    this._config.servers = servers;
+    this._fireConfigChanged();
+  }
+  _addServer() {
+    const servers = [...this._config.servers || []];
+    if (servers.length === 0 && this._config.server) {
+      servers.push(deepClone(this._config.server));
+    }
+    servers.push({ name: `Server ${servers.length + 1}` });
+    this._config.servers = servers;
+    this._config.server = void 0;
+    this._fireConfigChanged();
+  }
+  _removeServer(idx) {
+    const servers = [...this._config.servers || []];
+    if (servers.length <= 1) return;
+    servers.splice(idx, 1);
+    this._config.services = this._config.services.map((s2) => {
+      const si = s2.server_index ?? 0;
+      if (si === idx) return { ...s2, server_index: 0 };
+      if (si > idx) return { ...s2, server_index: si - 1 };
+      return s2;
+    });
+    this._config.servers = servers;
+    this._fireConfigChanged();
+  }
   /* ── Rendering ───────────────────────────────── */
   _render() {
     const container = this._container;
@@ -2159,36 +2241,6 @@ let LlmServerCardEditor = class extends HTMLElement {
       return;
     }
     container.innerHTML = "";
-    container.appendChild(this._section("Server"));
-    const server = c2.server || defaultServer();
-    container.appendChild(
-      this._makeField("Server name", server.name ?? "", (v2) => this._setServer("name", v2))
-    );
-    container.appendChild(
-      this._makeField(
-        "Server IP (optional)",
-        server.ip ?? "",
-        (v2) => this._setServer("ip", v2)
-      )
-    );
-    const metrics = server.metrics || {};
-    container.appendChild(this._section("Server Metrics (shared across services)", true));
-    [
-      ["gpu_entity", "GPU entity"],
-      ["memory_entity", "Memory entity"],
-      ["temperature_entity", "Temperature entity"]
-    ].forEach(([key, lbl]) => {
-      container.appendChild(
-        this._entityField(
-          lbl,
-          String(metrics[key] ?? ""),
-          (v2) => this._setServerMetric(key, v2),
-          ["sensor"]
-        )
-      );
-    });
-    container.appendChild(this._section("Host Custom Actions", true));
-    const hostActions = server.customActions ?? [];
     const shellCmds = Object.keys(this.hass?.services?.shell_command ?? {});
     const dl = document.createElement("datalist");
     dl.id = "ha-ai-shell-cmds";
@@ -2206,59 +2258,104 @@ let LlmServerCardEditor = class extends HTMLElement {
       iconDl.appendChild(opt);
     }
     container.appendChild(iconDl);
-    hostActions.forEach((act, ai) => {
-      const row = document.createElement("div");
-      row.style.cssText = "display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px;";
-      const iname = document.createElement("input");
-      iname.value = act.name ?? "";
-      iname.placeholder = "Name";
-      iname.className = "input-fallback";
-      iname.style.flex = "1";
-      const ico = document.createElement("input");
-      ico.value = act.icon || "";
-      ico.placeholder = "mdi:console";
-      ico.className = "input-fallback";
-      ico.style.flex = "1";
-      ico.setAttribute("list", "ha-ai-icons");
-      const isvc = document.createElement("input");
-      isvc.value = act.service ?? "";
-      isvc.placeholder = "shell_command.x";
-      isvc.className = "input-fallback";
-      isvc.style.flex = "2";
-      isvc.setAttribute("list", "ha-ai-shell-cmds");
-      const bdel = document.createElement("button");
-      bdel.textContent = "×";
-      bdel.className = "btn-remove";
-      bdel.style.cssText = "padding: 4px 10px; font-size: 1rem; flex-shrink: 0;";
-      bdel.addEventListener("click", () => {
-        const filtered = hostActions.filter((_2, i3) => i3 !== ai);
-        this._setServer("customActions", filtered.length ? filtered : void 0);
+    const isMulti = Array.isArray(c2.servers) && c2.servers.length > 0;
+    if (isMulti) {
+      container.appendChild(this._section("Servers"));
+      const servers = c2.servers;
+      servers.forEach((srv, si) => {
+        const srvWrap = document.createElement("div");
+        srvWrap.className = "sub-section";
+        const hdr = document.createElement("div");
+        hdr.className = "service-header";
+        const hdrLeft = document.createElement("span");
+        hdrLeft.className = "service-title-text";
+        hdrLeft.textContent = `⑅ Server ${si + 1}: ${srv.name || "Unnamed"}`;
+        hdr.appendChild(hdrLeft);
+        if (servers.length > 1) {
+          const btnDel = document.createElement("button");
+          btnDel.className = "btn-remove";
+          btnDel.textContent = "✕";
+          btnDel.addEventListener("click", () => {
+            this._removeServer(si);
+            this._render();
+          });
+          hdr.appendChild(btnDel);
+        }
+        srvWrap.appendChild(hdr);
+        srvWrap.appendChild(
+          this._makeField("Name", srv.name ?? "", (v2) => {
+            this._setServerEntry(si, "name", v2);
+          })
+        );
+        srvWrap.appendChild(
+          this._makeField("IP (optional)", srv.ip ?? "", (v2) => {
+            this._setServerEntry(si, "ip", v2);
+          })
+        );
+        const m2 = srv.metrics || {};
+        [
+          ["gpu_entity", "GPU entity"],
+          ["memory_entity", "Memory entity"],
+          ["temperature_entity", "Temperature entity"]
+        ].forEach(([key, lbl]) => {
+          srvWrap.appendChild(
+            this._entityField(lbl, String(m2[key] ?? ""), (v2) => this._setServerEntryMetric(si, key, v2), ["sensor"])
+          );
+        });
+        srvWrap.appendChild(
+          this._section(`Custom Actions — Server ${si + 1}`, true)
+        );
+        this._renderCustomActionsEditor(
+          srvWrap,
+          () => this._config.servers?.[si]?.customActions ?? [],
+          (next) => this._setServerEntry(si, "customActions", next)
+        );
+        container.appendChild(srvWrap);
+      });
+      const addSrvBtn = document.createElement("button");
+      addSrvBtn.className = "btn-add";
+      addSrvBtn.textContent = "+ Add Server";
+      addSrvBtn.addEventListener("click", () => {
+        this._addServer();
         this._render();
       });
-      const sync = () => {
-        const updated = [...hostActions];
-        updated[ai] = { name: iname.value, service: isvc.value, icon: ico.value || void 0 };
-        this._setServer("customActions", updated);
-      };
-      iname.addEventListener("change", sync);
-      ico.addEventListener("change", sync);
-      isvc.addEventListener("change", sync);
-      row.appendChild(iname);
-      row.appendChild(ico);
-      row.appendChild(isvc);
-      row.appendChild(bdel);
-      container.appendChild(row);
-    });
-    const addActionBtn = document.createElement("button");
-    addActionBtn.className = "btn-add";
-    addActionBtn.style.marginTop = "4px";
-    addActionBtn.textContent = "+ Add Host Action";
-    addActionBtn.addEventListener("click", () => {
-      const next = [...hostActions, { name: "New Action", service: "" }];
-      this._setServer("customActions", next);
-      this._render();
-    });
-    container.appendChild(addActionBtn);
+      container.appendChild(addSrvBtn);
+    } else {
+      container.appendChild(this._section("Server"));
+      const server = c2.server || defaultServer();
+      container.appendChild(
+        this._makeField("Server name", server.name ?? "", (v2) => this._setServer("name", v2))
+      );
+      container.appendChild(
+        this._makeField(
+          "Server IP (optional)",
+          server.ip ?? "",
+          (v2) => this._setServer("ip", v2)
+        )
+      );
+      const metrics = server.metrics || {};
+      container.appendChild(this._section("Server Metrics (shared across services)", true));
+      [
+        ["gpu_entity", "GPU entity"],
+        ["memory_entity", "Memory entity"],
+        ["temperature_entity", "Temperature entity"]
+      ].forEach(([key, lbl]) => {
+        container.appendChild(
+          this._entityField(
+            lbl,
+            String(metrics[key] ?? ""),
+            (v2) => this._setServerMetric(key, v2),
+            ["sensor"]
+          )
+        );
+      });
+      container.appendChild(this._section("Host Custom Actions", true));
+      this._renderCustomActionsEditor(
+        container,
+        () => this._config.server?.customActions ?? [],
+        (next) => this._setServer("customActions", next)
+      );
+    }
     container.appendChild(this._section("Services"));
     const services = c2.services || [];
     services.forEach((svc, idx) => {
@@ -2482,6 +2579,20 @@ let LlmServerCardEditor = class extends HTMLElement {
         (v2) => this._setService(idx, "name", v2.trim() || `Service ${idx + 1}`)
       )
     );
+    const servers = this._config.servers;
+    if (servers && servers.length > 1) {
+      const serverValues = servers.map((_2, i3) => String(i3));
+      const serverLabels = servers.map((s2, i3) => `${i3 + 1}. ${s2.name || `Server ${i3 + 1}`}`);
+      container.appendChild(
+        this._makeSelect(
+          "Server",
+          serverValues,
+          serverLabels,
+          String(service.server_index ?? 0),
+          (v2) => this._setService(idx, "server_index", Number(v2))
+        )
+      );
+    }
     const styleLabel = document.createElement("div");
     styleLabel.className = "label";
     styleLabel.style.cssText = "margin-top:12px;margin-bottom:6px;";
@@ -2711,6 +2822,64 @@ let LlmServerCardEditor = class extends HTMLElement {
     div.textContent = title;
     return div;
   }
+  /* Render a list of custom-actions rows + an Add button into container.
+   * `getActions` returns the current array; `setActions` writes a new one. */
+  _renderCustomActionsEditor(container, getActions, setActions) {
+    const actions = getActions() ?? [];
+    actions.forEach((act, ai) => {
+      const row = document.createElement("div");
+      row.style.cssText = "display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px;";
+      const iname = document.createElement("input");
+      iname.value = act.name ?? "";
+      iname.placeholder = "Name";
+      iname.className = "input-fallback";
+      iname.style.flex = "1";
+      const ico = document.createElement("input");
+      ico.value = act.icon || "";
+      ico.placeholder = "mdi:console";
+      ico.className = "input-fallback";
+      ico.style.flex = "1";
+      ico.setAttribute("list", "ha-ai-icons");
+      const isvc = document.createElement("input");
+      isvc.value = act.service ?? "";
+      isvc.placeholder = "shell_command.x";
+      isvc.className = "input-fallback";
+      isvc.style.flex = "2";
+      isvc.setAttribute("list", "ha-ai-shell-cmds");
+      const bdel = document.createElement("button");
+      bdel.textContent = "×";
+      bdel.className = "btn-remove";
+      bdel.style.cssText = "padding: 4px 10px; font-size: 1rem; flex-shrink: 0;";
+      bdel.addEventListener("click", () => {
+        const filtered = getActions().filter((_2, i3) => i3 !== ai);
+        setActions(filtered.length ? filtered : void 0);
+        this._render();
+      });
+      const sync = () => {
+        const updated = [...getActions()];
+        updated[ai] = { name: iname.value, service: isvc.value, icon: ico.value || void 0 };
+        setActions(updated);
+      };
+      iname.addEventListener("change", sync);
+      ico.addEventListener("change", sync);
+      isvc.addEventListener("change", sync);
+      row.appendChild(iname);
+      row.appendChild(ico);
+      row.appendChild(isvc);
+      row.appendChild(bdel);
+      container.appendChild(row);
+    });
+    const addBtn = document.createElement("button");
+    addBtn.className = "btn-add";
+    addBtn.style.marginTop = "4px";
+    addBtn.textContent = "+ Add Host Action";
+    addBtn.addEventListener("click", () => {
+      const next = [...getActions() ?? [], { name: "New Action", service: "" }];
+      setActions(next);
+      this._render();
+    });
+    container.appendChild(addBtn);
+  }
   _helpBox() {
     const div = document.createElement("div");
     div.className = "help-box";
@@ -2896,8 +3065,8 @@ let LlmServerCard = class extends i$1 {
     if (!config) {
       throw new Error("Invalid configuration");
     }
-    if (!config.server) {
-      throw new Error("Server configuration is required");
+    if (!config.server && !config.servers) {
+      throw new Error("Server or Servers configuration is required");
     }
     if (!config.services || !Array.isArray(config.services)) {
       throw new Error("Services array is required");
@@ -2936,7 +3105,7 @@ let LlmServerCard = class extends i$1 {
       (action) => b`<ha-icon-button
             .label="${action.name}"
             title="${action.name}"
-            @click=${() => this._handleServerAction(action)}
+            @click=${() => this._handleServerAction(action, server)}
             @click.stop
           >
             <ha-icon icon="${action.icon ?? "mdi:console-line"}"></ha-icon>
@@ -2945,13 +3114,13 @@ let LlmServerCard = class extends i$1 {
       </div>
     `;
   }
-  async _handleServerAction(action) {
+  async _handleServerAction(action, server) {
     if (!this.hass) return;
     const { domain, service: serviceName } = parseService(action.service);
     try {
       await this.hass.callService(domain, serviceName);
       this._showToast(
-        formatMessage(this._messages, "toast", "action_executed", { name: action.name, service: this._config.server.name }),
+        formatMessage(this._messages, "toast", "action_executed", { name: action.name, service: server.name }),
         "success"
       );
     } catch (err) {
@@ -2964,19 +3133,35 @@ let LlmServerCard = class extends i$1 {
   }
   getCardSize() {
     if (!this._config) return 1;
-    return Math.max(3, this._config.services.length + 1);
+    const servers = normalizeServers(this._config);
+    return Math.max(3, this._config.services.length + servers.length + 1);
   }
   render() {
     if (!this._config || !this.hass) {
       return b``;
     }
-    const { server, services, options } = this._config;
+    const { options } = this._config;
+    const servers = normalizeServers(this._config);
+    const multiServer = servers.length > 1;
+    const serverBars = servers.map((server, i3) => b`
+      ${multiServer ? b`<div class="server-section-header"><span>${server.name}</span></div>` : ""}
+      ${server.metrics && options.show_server_metrics !== false ? this._renderServerMetrics(server.metrics, options) : ""}
+      ${this._renderServerActions(server)}
+    `);
+    const serviceSections = servers.map((server, i3) => {
+      const svcs = servicesForServer(this._config.services, i3, servers.length);
+      if (svcs.length === 0) return b``;
+      return b`
+        ${multiServer ? b`<div class="server-section-header"><span>${server.name}</span></div>` : ""}
+        ${this._renderServices(svcs, options)}
+      `;
+    });
     return b`
       <ha-card>
-        ${this._renderHeader(server, options)}
-        ${server.metrics && options.show_server_metrics !== false ? this._renderServerMetrics(server.metrics, options) : ""}
-        ${this._renderServerActions(server)}
-        ${this._renderServices(services, options)} ${this._toast ? this._renderToast() : ""}
+        ${multiServer ? this._renderMultiHeader(servers, options) : this._renderHeader(servers[0], options)}
+        ${serverBars}
+        ${serviceSections}
+        ${this._toast ? this._renderToast() : ""}
       </ha-card>
       ${this._logModal ? this._renderLogModal() : ""}
     `;
@@ -3060,6 +3245,29 @@ let LlmServerCard = class extends i$1 {
         </div>
         <div class="header-meta">
           ${server.ip ? b`<span>${server.ip}</span>` : ""}
+          <span class="header-time" title="${new Date(this._lastUpdate).toLocaleTimeString()}"
+            >${this._formatTimeAgo()}</span
+          >
+          <button
+            class="refresh-btn ${this._refreshing ? "spinning" : ""}"
+            @click=${this._handleRefresh}
+            title="${this._messages.card.refresh}"
+          >
+            <ha-icon icon="mdi:refresh"></ha-icon>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+  _renderMultiHeader(servers, _options) {
+    const title = this._config?.title || this._messages.card.title_default || "AI Servers";
+    return b`
+      <div class="card-header">
+        <div class="header-title">
+          <ha-icon icon="mdi:server-network"></ha-icon>
+          <span>${title}</span>
+        </div>
+        <div class="header-meta">
           <span class="header-time" title="${new Date(this._lastUpdate).toLocaleTimeString()}"
             >${this._formatTimeAgo()}</span
           >

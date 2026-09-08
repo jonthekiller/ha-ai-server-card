@@ -113,7 +113,9 @@ export class LlmServerCardEditor extends HTMLElement {
     const cloned = deepClone(config) as any;
 
     // Ensure required sections
-    if (!cloned.server) cloned.server = defaultServer();
+    const isMulti = Array.isArray(cloned.servers) && cloned.servers.length > 0;
+
+    if (!isMulti && !cloned.server) cloned.server = defaultServer();
     if (!Array.isArray(cloned.services) || cloned.services.length === 0) {
       cloned.services = [defaultService(1)];
       this._expandedServices.clear();
@@ -129,8 +131,13 @@ export class LlmServerCardEditor extends HTMLElement {
       });
     }
     if (!cloned.options) cloned.options = defaultOptions();
-    if (!cloned.server.metrics) {
+    if (!isMulti && cloned.server && !cloned.server.metrics) {
       cloned.server.metrics = {};
+    }
+    if (isMulti) {
+      cloned.servers.forEach((srv: any) => {
+        if (!srv.metrics) srv.metrics = {};
+      });
     }
 
     this._config = cloned;
@@ -198,6 +205,52 @@ export class LlmServerCardEditor extends HTMLElement {
     this._fireConfigChanged();
   }
 
+  /* ── Multi-server mutation helpers ──────────── */
+
+  private _setServerEntry(idx: number, key: string, value: any): void {
+    const servers = [...(this._config.servers || [])];
+    servers[idx] = { ...servers[idx], [key]: value };
+    this._config.servers = servers;
+    this._fireConfigChanged();
+  }
+
+  private _setServerEntryMetric(idx: number, key: string, value: string): void {
+    const servers = [...(this._config.servers || [])];
+    servers[idx] = {
+      ...servers[idx],
+      metrics: { ...(servers[idx].metrics || {}), [key]: value },
+    };
+    this._config.servers = servers;
+    this._fireConfigChanged();
+  }
+
+  private _addServer(): void {
+    const servers = [...(this._config.servers || [])];
+    // Migrate from single server if first add
+    if (servers.length === 0 && this._config.server) {
+      servers.push(deepClone(this._config.server));
+    }
+    servers.push({ name: `Server ${servers.length + 1}` });
+    this._config.servers = servers;
+    this._config.server = undefined;
+    this._fireConfigChanged();
+  }
+
+  private _removeServer(idx: number): void {
+    const servers = [...(this._config.servers || [])];
+    if (servers.length <= 1) return;
+    servers.splice(idx, 1);
+    // Remap server_index on services
+    this._config.services = (this._config.services as any[]).map((s: any) => {
+      const si = s.server_index ?? 0;
+      if (si === idx) return { ...s, server_index: 0 };
+      if (si > idx) return { ...s, server_index: si - 1 };
+      return s;
+    });
+    this._config.servers = servers;
+    this._fireConfigChanged();
+  }
+
   /* ── Rendering ───────────────────────────────── */
 
   private _render(): void {
@@ -213,6 +266,84 @@ export class LlmServerCardEditor extends HTMLElement {
     // Always full rebuild — avoids stale frozen DOM references
     container.innerHTML = '';
 
+    // Shared datalists (referenced by inputs in custom-actions editors)
+    const shellCmds = Object.keys((this.hass?.services?.shell_command as any) ?? {});
+    const dl = document.createElement('datalist');
+    dl.id = 'ha-ai-shell-cmds';
+    for (const cmd of shellCmds) {
+      const opt = document.createElement('option');
+      opt.value = `shell_command.${cmd}`;
+      dl.appendChild(opt);
+    }
+    container.appendChild(dl);
+
+    const iconDl = document.createElement('datalist');
+    iconDl.id = 'ha-ai-icons';
+    for (const name of MDI_ICON_LIST) {
+      const opt = document.createElement('option');
+      opt.value = `mdi:${name}`;
+      iconDl.appendChild(opt);
+    }
+    container.appendChild(iconDl);
+
+    // ── Server(s) section ──
+    const isMulti = Array.isArray(c.servers) && c.servers.length > 0;
+
+    if (isMulti) {
+      container.appendChild(this._section('Servers'));
+      const servers: ServerConfig[] = c.servers;
+      servers.forEach((srv, si) => {
+        const srvWrap = document.createElement('div');
+        srvWrap.className = 'sub-section';
+        // Header with name + remove
+        const hdr = document.createElement('div');
+        hdr.className = 'service-header';
+        const hdrLeft = document.createElement('span');
+        hdrLeft.className = 'service-title-text';
+        hdrLeft.textContent = `\u2445 Server ${si + 1}: ${srv.name || 'Unnamed'}`;
+        hdr.appendChild(hdrLeft);
+        if (servers.length > 1) {
+          const btnDel = document.createElement('button');
+          btnDel.className = 'btn-remove';
+          btnDel.textContent = '\u2715';
+          btnDel.addEventListener('click', () => { this._removeServer(si); this._render(); });
+          hdr.appendChild(btnDel);
+        }
+        srvWrap.appendChild(hdr);
+        // Fields
+        srvWrap.appendChild(
+          this._makeField('Name', srv.name ?? '', (v) => { this._setServerEntry(si, 'name', v); }),
+        );
+        srvWrap.appendChild(
+          this._makeField('IP (optional)', (srv as any).ip ?? '', (v) => { this._setServerEntry(si, 'ip', v); }),
+        );
+        const m: ServerMetrics = (srv as any).metrics || {};
+        [
+          ['gpu_entity', 'GPU entity'],
+          ['memory_entity', 'Memory entity'],
+          ['temperature_entity', 'Temperature entity'],
+        ].forEach(([key, lbl]) => {
+          srvWrap.appendChild(
+            this._entityField(lbl, String((m as any)[key] ?? ''), (v) => this._setServerEntryMetric(si, key, v), ['sensor']),
+          );
+        });
+        // Per-server custom actions
+        srvWrap.appendChild(
+          this._section(`Custom Actions \u2014 Server ${si + 1}`, true),
+        );
+        this._renderCustomActionsEditor(
+          srvWrap,
+          () => ((this._config.servers?.[si] as any)?.customActions) ?? [],
+          (next) => this._setServerEntry(si, 'customActions', next),
+        );
+        container.appendChild(srvWrap);
+      });
+      const addSrvBtn = document.createElement('button');
+      addSrvBtn.className = 'btn-add';
+      addSrvBtn.textContent = '+ Add Server';
+      addSrvBtn.addEventListener('click', () => { this._addServer(); this._render(); });
+      container.appendChild(addSrvBtn);
+    } else {
     // Server
     container.appendChild(this._section('Server'));
     const server = c.server || defaultServer();
@@ -244,88 +375,12 @@ export class LlmServerCardEditor extends HTMLElement {
 
     // Server Custom Actions (host-level)
     container.appendChild(this._section('Host Custom Actions', true));
-    const hostActions: Array<{ name: string; service: string; icon?: string }> = (server as any).customActions ?? [];
-
-    // Datalist for shell_command autocomplete
-    const shellCmds = Object.keys((this.hass?.services?.shell_command as any) ?? {});
-    const dl = document.createElement('datalist');
-    dl.id = 'ha-ai-shell-cmds';
-    for (const cmd of shellCmds) {
-      const opt = document.createElement('option');
-      opt.value = `shell_command.${cmd}`;
-      dl.appendChild(opt);
-    }
-    container.appendChild(dl);
-
-    // Datalist of common MDI icons for host action icons
-    const iconDl = document.createElement('datalist');
-    iconDl.id = 'ha-ai-icons';
-    for (const name of MDI_ICON_LIST) {
-      const opt = document.createElement('option');
-      opt.value = `mdi:${name}`;
-      iconDl.appendChild(opt);
-    }
-    container.appendChild(iconDl);
-
-    hostActions.forEach((act, ai) => {
-      const row = document.createElement('div');
-      row.style.cssText = 'display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px;';
-
-      const iname = document.createElement('input');
-      iname.value = act.name ?? '';
-      iname.placeholder = 'Name';
-      iname.className = 'input-fallback';
-      iname.style.flex = '1';
-
-      const ico = document.createElement('input');
-      ico.value = act.icon || '';
-      ico.placeholder = 'mdi:console';
-      ico.className = 'input-fallback';
-      ico.style.flex = '1';
-      ico.setAttribute('list', 'ha-ai-icons');
-
-      const isvc = document.createElement('input');
-      isvc.value = act.service ?? '';
-      isvc.placeholder = 'shell_command.x';
-      isvc.className = 'input-fallback';
-      isvc.style.flex = '2';
-      isvc.setAttribute('list', 'ha-ai-shell-cmds');
-
-      const bdel = document.createElement('button');
-      bdel.textContent = '×';
-      bdel.className = 'btn-remove';
-      bdel.style.cssText = 'padding: 4px 10px; font-size: 1rem; flex-shrink: 0;';
-      bdel.addEventListener('click', () => {
-        const filtered = hostActions.filter((_, i) => i !== ai);
-        this._setServer('customActions', filtered.length ? filtered : undefined);
-        this._render();
-      });
-
-      const sync = () => {
-        const updated = [...hostActions];
-        updated[ai] = { name: iname.value, service: isvc.value, icon: ico.value || undefined };
-        this._setServer('customActions', updated);
-      };
-      iname.addEventListener('change', sync);
-      ico.addEventListener('change', sync);
-      isvc.addEventListener('change', sync);
-      row.appendChild(iname);
-      row.appendChild(ico);
-      row.appendChild(isvc);
-      row.appendChild(bdel);
-      container.appendChild(row);
-    });
-
-    const addActionBtn = document.createElement('button');
-    addActionBtn.className = 'btn-add';
-    addActionBtn.style.marginTop = '4px';
-    addActionBtn.textContent = '+ Add Host Action';
-    addActionBtn.addEventListener('click', () => {
-      const next = [...hostActions, { name: 'New Action', service: '' }];
-      this._setServer('customActions', next);
-      this._render();
-    });
-    container.appendChild(addActionBtn);
+    this._renderCustomActionsEditor(
+      container,
+      () => (((this._config.server as any)?.customActions) ?? []),
+      (next) => this._setServer('customActions', next),
+    );
+    } // end else (single-server)
 
     // Services
     container.appendChild(this._section('Services'));
@@ -588,6 +643,22 @@ export class LlmServerCardEditor extends HTMLElement {
         (v) => this._setService(idx, 'name', v.trim() || `Service ${idx + 1}`),
       ),
     );
+
+    // server_index dropdown (only in multi-server mode)
+    const servers: ServerConfig[] | undefined = this._config.servers;
+    if (servers && servers.length > 1) {
+      const serverValues = servers.map((_, i) => String(i));
+      const serverLabels = servers.map((s, i) => `${i + 1}. ${s.name || `Server ${i + 1}`}`);
+      container.appendChild(
+        this._makeSelect(
+          'Server',
+          serverValues,
+          serverLabels,
+          String(service.server_index ?? 0),
+          (v) => this._setService(idx, 'server_index', Number(v)),
+        ),
+      );
+    }
 
     const styleLabel = document.createElement('div');
     styleLabel.className = 'label';
@@ -881,6 +952,75 @@ export class LlmServerCardEditor extends HTMLElement {
     if (sub) div.style.fontSize = '0.7rem';
     div.textContent = title;
     return div;
+  }
+
+  /* Render a list of custom-actions rows + an Add button into container.
+   * `getActions` returns the current array; `setActions` writes a new one. */
+  private _renderCustomActionsEditor(
+    container: HTMLElement,
+    getActions: () => Array<{ name: string; service: string; icon?: string }>,
+    setActions: (next: Array<{ name: string; service: string; icon?: string }> | undefined) => void,
+  ): void {
+    const actions = getActions() ?? [];
+    actions.forEach((act, ai) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px;';
+
+      const iname = document.createElement('input');
+      iname.value = act.name ?? '';
+      iname.placeholder = 'Name';
+      iname.className = 'input-fallback';
+      iname.style.flex = '1';
+
+      const ico = document.createElement('input');
+      ico.value = act.icon || '';
+      ico.placeholder = 'mdi:console';
+      ico.className = 'input-fallback';
+      ico.style.flex = '1';
+      ico.setAttribute('list', 'ha-ai-icons');
+
+      const isvc = document.createElement('input');
+      isvc.value = act.service ?? '';
+      isvc.placeholder = 'shell_command.x';
+      isvc.className = 'input-fallback';
+      isvc.style.flex = '2';
+      isvc.setAttribute('list', 'ha-ai-shell-cmds');
+
+      const bdel = document.createElement('button');
+      bdel.textContent = '×';
+      bdel.className = 'btn-remove';
+      bdel.style.cssText = 'padding: 4px 10px; font-size: 1rem; flex-shrink: 0;';
+      bdel.addEventListener('click', () => {
+        const filtered = getActions().filter((_, i) => i !== ai);
+        setActions(filtered.length ? filtered : undefined);
+        this._render();
+      });
+
+      const sync = () => {
+        const updated = [...getActions()];
+        updated[ai] = { name: iname.value, service: isvc.value, icon: ico.value || undefined };
+        setActions(updated);
+      };
+      iname.addEventListener('change', sync);
+      ico.addEventListener('change', sync);
+      isvc.addEventListener('change', sync);
+      row.appendChild(iname);
+      row.appendChild(ico);
+      row.appendChild(isvc);
+      row.appendChild(bdel);
+      container.appendChild(row);
+    });
+
+    const addBtn = document.createElement('button');
+    addBtn.className = 'btn-add';
+    addBtn.style.marginTop = '4px';
+    addBtn.textContent = '+ Add Host Action';
+    addBtn.addEventListener('click', () => {
+      const next = [...(getActions() ?? []), { name: 'New Action', service: '' }];
+      setActions(next);
+      this._render();
+    });
+    container.appendChild(addBtn);
   }
 
   private _helpBox(): HTMLDivElement {

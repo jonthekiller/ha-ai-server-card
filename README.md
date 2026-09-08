@@ -2,7 +2,7 @@
 
 A custom Home Assistant Lovelace card for managing AI inference servers. Monitor status, GPU/RAM/temperature metrics, and control services directly from your dashboard.
 
-![Version](https://img.shields.io/badge/version-1.3.0-blue)
+![Version](https://img.shields.io/badge/version-1.4.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 ## Screenshots
@@ -14,7 +14,8 @@ A custom Home Assistant Lovelace card for managing AI inference servers. Monitor
 - **Service Status** — Real-time status badges (running, stopped, starting, restarting, unknown)
 - **Optimistic UI** — Status updates instantly after action (start/stop/restart), reverts on error
 - **Toast Notifications** — Visual feedback on every action (success/error)
-- **Server Metrics** — Shared GPU/RAM/temperature bars for multi-model setups
+- **Multi-Server** — Manage multiple physical servers (e.g. 2× DGX Spark) in one card, each with its own metrics and actions
+- **Server Metrics** — Shared GPU/RAM/temperature bars per server
 - **Per-Service Info** — Model and uptime displayed per service
 - **LLM Performance** — Running, waiting, TTFT, ITL (inter-token latency) and live generation rate (Gen tok/s) per service
 - **Expand/Collapse** — Collapsible per-service metrics with animated chevron (compact mode collapses by default)
@@ -106,7 +107,7 @@ The `scripts/llm_metrics.sh` script provides a single JSON sensor for all infere
 | `model` | Serving model (auto-detected from `/v1/models`) |
 | `uptime` | Process uptime (seconds) |
 
-### 4. Card Configuration
+### 4. Card Configuration — Single Server (legacy)
 
 ```yaml
 type: custom:llm-server-card
@@ -131,9 +132,69 @@ options:
   compact: true
 ```
 
+### 5. Card Configuration — Multi-Server
+
+Define multiple physical servers (e.g. 2× DGX Spark) in a single card. Each server entry can declare its own metrics entities and custom actions. Services are assigned to a server via `server_index` (default `0`).
+
+```yaml
+type: custom:llm-server-card
+title: "AI Inference"
+
+servers:
+  - name: DGX Spark 1
+    ip: 192.168.1.100
+    metrics:
+      gpu_entity: sensor.spark1_gpu_usage
+      memory_entity: sensor.spark1_uma_memory_usage
+      temperature_entity: sensor.spark1_gpu_temperature
+    customActions:
+      - name: Hermes WebUI
+        service: shell_command.spark1_hermes_restart
+        icon: mdi:restart
+
+  - name: DGX Spark 2
+    ip: 192.168.1.101
+    metrics:
+      gpu_entity: sensor.spark2_gpu_usage
+      memory_entity: sensor.spark2_uma_memory_usage
+      temperature_entity: sensor.spark2_gpu_temperature
+
+services:
+  - name: "27B vLLM"
+    server_index: 0           # belongs to DGX Spark 1
+    metrics_entity: sensor.spark1_metrics_27b
+    start_service: shell_command.spark1_27b_start
+    stop_service: shell_command.spark1_27b_stop
+    logs_target: vllm-27b
+
+  - name: "35B vLLM"
+    server_index: 0
+    metrics_entity: sensor.spark1_metrics_35b
+    start_service: shell_command.spark1_35b_start
+    stop_service: shell_command.spark1_35b_stop
+    logs_target: vllm-35b
+
+  - name: "ollama llama3"
+    server_index: 1           # belongs to DGX Spark 2
+    metrics_entity: sensor.spark2_ollama_metrics
+    start_service: shell_command.spark2_ollama_start
+    stop_service: shell_command.spark2_ollama_stop
+    logs_target: ollama
+
+options:
+  refresh_interval: 15
+  compact: false
+```
+
+> **Backward-compat.** If you keep using only `server:` (no `servers:` array), the card behaves exactly like v1.3 — single-server mode, all services assigned to that one server.
+
+In the visual editor:
+- A **Servers** section replaces the single-server section when `servers[]` is present — add/remove servers, edit per-server metrics and custom actions.
+- Each service gets a **Server** dropdown (in the *Basic* tab) to pick which server it belongs to (only shown when there are 2+ servers).
+
 ## Configuration Options
 
-### Server
+### Server (single-server mode)
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
@@ -144,6 +205,23 @@ options:
 | `server.metrics.memory_entity` | string | — | RAM/VRAM usage entity (%) |
 | `server.metrics.temperature_entity` | string | — | Temperature entity (°C) |
 | `server.customActions` | array | — | Host-level custom actions (see below) |
+
+### Servers (multi-server mode)
+
+Use `servers:` as an array instead of `server:`. When present, it takes precedence over `server:`. Every entry uses the same shape as `server:` above.
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `title` | string | — | Optional card-level title (shown above all server sections) |
+| `servers[]` | array | — | List of server entries (each has `name`, `ip`, `metrics`, `customActions`) |
+
+### Services
+
+In multi-server mode, each service can declare `server_index` to associate it with one of the entries in `servers[]`. Default is `0`.
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `services[].server_index` | number | `0` | Index into `servers[]`. Out-of-range values fall back to `0`. |
 
 ### Host Custom Actions
 
@@ -227,11 +305,11 @@ DGX Spark uses **Unified Memory Architecture (UMA)** where CPU and GPU share a 1
 
 Edit the card directly from the HA dashboard UI:
 
-- **Server** — Name, optional IP, shared metric entities
+- **Server / Servers** — Name, optional IP, shared metric entities. In multi-server mode a **Servers** section appears with add/remove buttons and a per-server "Custom Actions" sub-block.
 - **Host Custom Actions** — Add/remove host-level action buttons (service field autocompletes `shell_command.*`, icon field autocompletes common MDI icons)
 - **Display Options** — Refresh interval
 - **Server Metrics / Service Display / Performance Metrics** — Show/hide toggles
-- **Basic tab** — Service name, icon, color
+- **Basic tab** — Service name, icon, color, **Server dropdown** (only in multi-server mode)
 - **Entities tab** — Metrics sensor picker
 - **Actions tab** — Logs container + start/stop/restart service bindings
 
@@ -269,6 +347,14 @@ Set `logs_target` to the Docker container name on each service (or in the visual
 **Note:** the modal shows an inline error if the integration isn't installed yet — install it and restart HA first.
 
 ## Changelog
+
+### v1.4.0
+- **Multi-server support** — A new `servers:` array lets you manage multiple physical machines (e.g. 2× DGX Spark) in a single card. Each entry declares its own `name`, `ip`, `metrics` and `customActions`.
+- New `services[].server_index` option assigns a service to one of the entries in `servers[]` (default `0`)
+- Card-level `title:` shown above all server sections when in multi-server mode
+- Visual editor: **Servers** section with add/remove buttons; per-server custom actions; **Server** dropdown on each service's Basic tab (only when 2+ servers)
+- Rétrocompatibility: configs using only `server:` (no `servers:`) keep the v1.3 behavior unchanged
+- Layout: all server metric sections (headers, bars, custom actions) are grouped at the top of the card; services are listed below, grouped under their server header in multi-server mode
 
 ### v1.3.1
 - Log Viewer: lightweight syntax highlighting (levels, timestamps, URLs, JSON, numbers, error keywords — no external dependency), client-side line filter with match count, newest/oldest order toggle (newest-first by default)

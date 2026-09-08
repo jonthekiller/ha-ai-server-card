@@ -65,6 +65,26 @@ export const cardStyles = css`
     border-bottom: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
   }
 
+  /* === Multi-server section header === */
+  .server-section-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px 6px;
+    margin-top: 4px;
+    border-top: 2px solid var(--divider-color, rgba(0, 0, 0, 0.1));
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--primary-text-color, #212121);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .server-section-header:first-of-type {
+    border-top: none;
+    margin-top: 0;
+  }
+
   .server-metric-item {
     display: flex;
     flex-direction: column;

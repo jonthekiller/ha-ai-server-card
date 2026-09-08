@@ -1,5 +1,6 @@
 import { ServiceStatus } from './types';
 import { html, TemplateResult } from 'lit';
+import { LlmServerCardConfig, ServerConfig, ServiceConfig } from './card-config';
 
 /**
  * Format a percentage value with color class
@@ -137,4 +138,37 @@ export function highlightLogLine(line: string): TemplateResult {
   }
   if (last < line.length) parts.push(html`${line.slice(last)}`);
   return html`${parts}`;
+}
+
+/* ── Multi-server helpers ────────────────────────────────────────────── */
+
+/**
+ * Normalize server config: returns the `servers[]` array if present,
+ * otherwise wraps the legacy `server` field into a single-element array.
+ */
+export function normalizeServers(config: LlmServerCardConfig): ServerConfig[] {
+  if (config.servers && config.servers.length > 0) {
+    return config.servers;
+  }
+  // Backward compat: wrap the legacy single `server` field
+  if (config.server) {
+    return [config.server];
+  }
+  return [{ name: config.title || 'Server' }];
+}
+
+/**
+ * Filter services belonging to a specific server index.
+ * Services without `server_index` default to 0.
+ */
+export function servicesForServer(
+  services: ServiceConfig[],
+  serverIndex: number,
+  totalServers: number,
+): ServiceConfig[] {
+  return services.filter((s) => {
+    const idx = s.server_index ?? 0;
+    // Graceful fallback: out-of-range index → 0
+    return (idx >= 0 && idx < totalServers ? idx : 0) === serverIndex;
+  });
 }

@@ -19,6 +19,8 @@ export interface CustomAction {
  */
 export interface ServiceConfig {
   name: string;
+  /** Which server this service belongs to (index into servers[]). Default: 0 */
+  server_index?: number;
   // vLLM performance metrics (single JSON sensor) — also provides status, model, uptime
   metrics_entity?: string;
   // Actions (per-service)
@@ -80,7 +82,12 @@ export interface DisplayOptions {
  */
 export interface LlmServerCardConfig {
   type: string;
-  server: ServerConfig;
+  /** Single server (legacy, backward-compatible). Ignored if `servers` is present. */
+  server?: ServerConfig;
+  /** Multi-server array. Takes priority over `server` when present. */
+  servers?: ServerConfig[];
   services: ServiceConfig[];
   options?: DisplayOptions;
+  /** Optional card-level title displayed above all server sections */
+  title?: string;
 }

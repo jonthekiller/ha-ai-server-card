@@ -19,6 +19,8 @@ import {
   formatUptime,
   getMetricColorClass,
   highlightLogLine,
+  normalizeServers,
+  servicesForServer,
 } from './helpers';
 import { translations, getLocale, formatMessage, TranslationMessages } from './translations';
 // Ensure editor custom element is registered and bundled
@@ -118,8 +120,8 @@ export class LlmServerCard extends LitElement {
     if (!config) {
       throw new Error('Invalid configuration');
     }
-    if (!config.server) {
-      throw new Error('Server configuration is required');
+    if (!config.server && !config.servers) {
+      throw new Error('Server or Servers configuration is required');
     }
     if (!config.services || !Array.isArray(config.services)) {
       throw new Error('Services array is required');
@@ -161,7 +163,7 @@ export class LlmServerCard extends LitElement {
           html`<ha-icon-button
             .label="${action.name}"
             title="${action.name}"
-            @click=${() => this._handleServerAction(action)}
+            @click=${() => this._handleServerAction(action, server)}
             @click.stop
           >
             <ha-icon icon="${action.icon ?? 'mdi:console-line'}"></ha-icon>
@@ -171,13 +173,13 @@ export class LlmServerCard extends LitElement {
     `;
   }
 
-  private async _handleServerAction(action: { name: string; service: string }): Promise<void> {
+  private async _handleServerAction(action: { name: string; service: string }, server: ServerConfig): Promise<void> {
     if (!this.hass) return;
     const { domain, service: serviceName } = parseService(action.service);
     try {
       await this.hass.callService(domain, serviceName);
       this._showToast(
-        formatMessage(this._messages, 'toast', 'action_executed', { name: action.name, service: this._config!.server.name }),
+        formatMessage(this._messages, 'toast', 'action_executed', { name: action.name, service: server.name }),
         'success',
       );
     } catch (err) {
@@ -191,7 +193,8 @@ export class LlmServerCard extends LitElement {
 
   public getCardSize(): number {
     if (!this._config) return 1;
-    return Math.max(3, this._config.services.length + 1);
+    const servers = normalizeServers(this._config);
+    return Math.max(3, this._config.services.length + servers.length + 1);
   }
 
   protected render(): TemplateResult {
@@ -199,14 +202,37 @@ export class LlmServerCard extends LitElement {
       return html``;
     }
 
-    const { server, services, options } = this._config;
+    const { options } = this._config;
+    const servers = normalizeServers(this._config);
+    const multiServer = servers.length > 1;
+
+    // Phase 1: server headers + metrics + actions (top)
+    const serverBars: TemplateResult[] = servers.map((server, i) => html`
+      ${multiServer ? html`<div class="server-section-header"><span>${server.name}</span></div>` : ''}
+      ${server.metrics && options!.show_server_metrics !== false
+        ? this._renderServerMetrics(server.metrics, options!)
+        : ''}
+      ${this._renderServerActions(server)}
+    `);
+
+    // Phase 2: services grouped by server (below)
+    const serviceSections: TemplateResult[] = servers.map((server, i) => {
+      const svcs = servicesForServer(this._config!.services, i, servers.length);
+      if (svcs.length === 0) return html``;
+      return html`
+        ${multiServer ? html`<div class="server-section-header"><span>${server.name}</span></div>` : ''}
+        ${this._renderServices(svcs, options!)}
+      `;
+    });
 
     return html`
       <ha-card>
-        ${this._renderHeader(server, options!)}
-        ${server.metrics && options!.show_server_metrics !== false ? this._renderServerMetrics(server.metrics, options!) : ''}
-        ${this._renderServerActions(server)}
-        ${this._renderServices(services, options!)} ${this._toast ? this._renderToast() : ''}
+        ${multiServer
+          ? this._renderMultiHeader(servers, options!)
+          : this._renderHeader(servers[0], options!)}
+        ${serverBars}
+        ${serviceSections}
+        ${this._toast ? this._renderToast() : ''}
       </ha-card>
       ${this._logModal ? this._renderLogModal() : ''}
     `;
@@ -304,6 +330,30 @@ export class LlmServerCard extends LitElement {
         </div>
         <div class="header-meta">
           ${server.ip ? html`<span>${server.ip}</span>` : ''}
+          <span class="header-time" title="${new Date(this._lastUpdate).toLocaleTimeString()}"
+            >${this._formatTimeAgo()}</span
+          >
+          <button
+            class="refresh-btn ${this._refreshing ? 'spinning' : ''}"
+            @click=${this._handleRefresh}
+            title="${this._messages.card.refresh}"
+          >
+            <ha-icon icon="mdi:refresh"></ha-icon>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  private _renderMultiHeader(servers: ServerConfig[], _options: DisplayOptions) {
+    const title = this._config?.title || this._messages.card.title_default || 'AI Servers';
+    return html`
+      <div class="card-header">
+        <div class="header-title">
+          <ha-icon icon="mdi:server-network"></ha-icon>
+          <span>${title}</span>
+        </div>
+        <div class="header-meta">
           <span class="header-time" title="${new Date(this._lastUpdate).toLocaleTimeString()}"
             >${this._formatTimeAgo()}</span
           >
