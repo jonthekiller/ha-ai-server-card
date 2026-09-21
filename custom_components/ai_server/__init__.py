@@ -65,9 +65,16 @@ TARGET_SCHEMA = vol.All(
     vol.Match(r"^[A-Za-z0-9_.-]+$"),
 )
 
+# SSH host/IP passed to the logs script — strictly validated (shell safety)
+HOST_SCHEMA = vol.All(
+    cv.string,
+    vol.Match(r"^[A-Za-z0-9._-]+$"),
+)
+
 SERVICE_GET_LOGS_SCHEMA = vol.Schema(
     {
         vol.Required("target"): TARGET_SCHEMA,
+        vol.Optional("host"): HOST_SCHEMA,
         vol.Optional("lines", default=DEFAULT_LINES): vol.All(int, vol.Range(min=MIN_LINES, max=MAX_LINES)),
     }
 )
@@ -88,8 +95,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         """Run the log fetch script and return its output."""
         target = call.data["target"]
         lines = call.data.get("lines", DEFAULT_LINES)
+        host = call.data.get("host")
 
+        # host is optional: script falls back to its default AI-SERVER-HOST
         cmd = f"timeout {COMMAND_TIMEOUT} bash {logs_script} {target} {lines}"
+        if host:
+            cmd += f" {host}"
         _LOGGER.debug("ai_server.get_logs: %s", cmd)
 
         try:

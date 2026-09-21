@@ -1745,7 +1745,7 @@ const cardStyles = i$4`
 const CARD_NAME = "llm-server-card";
 const EDITOR_NAME = "llm-server-card-editor";
 const DEFAULT_REFRESH_INTERVAL = 30;
-const CARD_VERSION = "2026-09-08-20:13:41";
+const CARD_VERSION = "2026-09-21-18:51:27";
 function getMetricColorClass(value) {
   if (value >= 90) return "critical";
   if (value >= 75) return "warning";
@@ -3157,14 +3157,26 @@ let LlmServerCard = class extends i$1 {
       ${server.metrics && options.show_server_metrics !== false ? this._renderServerMetrics(server.metrics, options) : ""}
       ${this._renderServerActions(server)}
     `);
-    const serviceSections = servers.map((server, i3) => {
-      const svcs = servicesForServer(this._config.services, i3, servers.length);
-      if (svcs.length === 0) return b``;
-      return b`
+    const flat = servers.flatMap(
+      (server, i3) => servicesForServer(this._config.services, i3, servers.length).map((s2) => ({
+        server,
+        service: s2,
+        rank: this._getServiceStatus(s2) === "running" ? 0 : 1
+      }))
+    );
+    flat.sort((a2, b2) => a2.rank - b2.rank);
+    const serviceSections = [];
+    for (let i3 = 0; i3 < flat.length; ) {
+      const server = flat[i3].server;
+      let j = i3;
+      while (j < flat.length && flat[j].server === server) j++;
+      const svcs = flat.slice(i3, j).map((e2) => e2.service);
+      serviceSections.push(b`
         ${multiServer ? this._renderServerSectionHeader(server) : ""}
         ${this._renderServices(svcs, options)}
-      `;
-    });
+      `);
+      i3 = j;
+    }
     return b`
       <ha-card>
         ${multiServer ? this._renderMultiHeader(servers, options) : this._renderHeader(servers[0], options)}
@@ -3598,6 +3610,9 @@ let LlmServerCard = class extends i$1 {
   /* ── Log viewer ─────────────────────────────────── */
   _openLogs(service) {
     if (!service.logs_target) return;
+    const servers = normalizeServers(this._config);
+    const server = servers[service.server_index ?? 0] ?? servers[0];
+    const host = server?.ip;
     const rawLines = service.logs_lines;
     const lines = rawLines !== void 0 && rawLines >= 1 && rawLines <= 1e3 ? Math.round(rawLines) : void 0;
     this._logModal = {
@@ -3607,7 +3622,8 @@ let LlmServerCard = class extends i$1 {
       filter: "",
       reversed: true,
       // newest lines first by default
-      lines
+      lines,
+      ...host ? { host } : {}
     };
     this.requestUpdate();
     void this._fetchLogs();
@@ -3623,7 +3639,8 @@ let LlmServerCard = class extends i$1 {
         service: "get_logs",
         service_data: {
           target: modal.target,
-          ...modal.lines !== void 0 ? { lines: modal.lines } : {}
+          ...modal.lines !== void 0 ? { lines: modal.lines } : {},
+          ...modal.host ? { host: modal.host } : {}
         },
         return_response: true
       });

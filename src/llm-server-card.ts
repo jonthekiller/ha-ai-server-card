@@ -74,6 +74,7 @@ export class LlmServerCard extends LitElement {
     filter: string;
     reversed: boolean;
     lines?: number;
+    host?: string;
   };
   private _refreshInterval?: number;
   private _pendingStatuses = new Map<string, { status: ServiceStatus; timer: number }>();
@@ -215,15 +216,31 @@ export class LlmServerCard extends LitElement {
       ${this._renderServerActions(server)}
     `);
 
-    // Phase 2: services grouped by server (below)
-    const serviceSections: TemplateResult[] = servers.map((server, i) => {
-      const svcs = servicesForServer(this._config!.services, i, servers.length);
-      if (svcs.length === 0) return html``;
-      return html`
+    // Phase 2: services grouped by server (below).
+    // Running services float to the top of the card globally: order all
+    // services across servers (running first), then re-group contiguously
+    // per server so section headers still appear.
+    const flat = servers.flatMap((server, i) =>
+      servicesForServer(this._config!.services, i, servers.length).map((s) => ({
+        server,
+        service: s,
+        rank: this._getServiceStatus(s) === 'running' ? 0 : 1,
+      })),
+    );
+    flat.sort((a, b) => a.rank - b.rank);
+
+    const serviceSections: TemplateResult[] = [];
+    for (let i = 0; i < flat.length; ) {
+      const server = flat[i].server;
+      let j = i;
+      while (j < flat.length && flat[j].server === server) j++;
+      const svcs = flat.slice(i, j).map((e) => e.service);
+      serviceSections.push(html`
         ${multiServer ? this._renderServerSectionHeader(server) : ''}
         ${this._renderServices(svcs, options!)}
-      `;
-    });
+      `);
+      i = j;
+    }
 
     return html`
       <ha-card>
@@ -742,6 +759,10 @@ export class LlmServerCard extends LitElement {
 
   private _openLogs(service: ServiceConfig): void {
     if (!service.logs_target) return;
+    // Host/IP of the server this service belongs to (for multi-Spark log fetching)
+    const servers = normalizeServers(this._config!);
+    const server = servers[service.server_index ?? 0] ?? servers[0];
+    const host = server?.ip;
     // Clamp to the range enforced by the ai_server service schema (1-1000);
     // out-of-range/undefined → omit, the service falls back to its default (200).
     const rawLines = service.logs_lines;
@@ -756,6 +777,7 @@ export class LlmServerCard extends LitElement {
       filter: '',
       reversed: true, // newest lines first by default
       lines,
+      ...(host ? { host } : {}),
     };
     this.requestUpdate();
     void this._fetchLogs();
@@ -774,6 +796,7 @@ export class LlmServerCard extends LitElement {
         service_data: {
           target: modal.target,
           ...(modal.lines !== undefined ? { lines: modal.lines } : {}),
+          ...(modal.host ? { host: modal.host } : {}),
         },
         return_response: true,
       });

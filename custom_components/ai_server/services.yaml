@@ -6,6 +6,12 @@ get_logs:
       selector:
         text:
           placeholder: "Docker container name on the LLM server"
+    host:
+      required: false
+      example: "192.168.1.50"
+      selector:
+        text:
+          placeholder: "Optional IP/hostname of the LLM server"
     lines:
       required: false
       default: 200
