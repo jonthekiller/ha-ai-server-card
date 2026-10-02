@@ -53,7 +53,7 @@ sensor:
     value_template: "{{ value.strip() | float }}"
 
   # ── LLM Metrics (via llm_metrics.sh) ──────────────────
-  # Auto-detects backend: vLLM, SGLang, or ds4-server
+  # Auto-detects backend: vLLM, SGLang, Tensorfold, or ds4-server
   # Args: PORT [MODEL] [DOCKER_CONTAINER] [MODEL_DIR]
   # Outputs JSON: status, running, waiting, ttft, itl, tps, model, uptime
   - platform: command_line

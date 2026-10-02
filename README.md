@@ -64,7 +64,7 @@ Copy `sensors-ai-server.yaml` and `shell_command-ai-server.yaml` to `/config/` o
 
 ### 3. LLM Metrics Script (Recommended)
 
-The `scripts/llm_metrics.sh` script provides a single JSON sensor for all inference metrics. It **auto-detects** the backend: vLLM, SGLang, or ds4-server — and adapts accordingly. Status detection uses Docker health when a container name is provided.
+The `scripts/llm_metrics.sh` script provides a single JSON sensor for all inference metrics. It **auto-detects** the backend: vLLM, SGLang, Tensorfold, or ds4-server — and adapts accordingly. Status detection uses Docker health when a container name is provided.
 
 **Setup:**
 1. Copy `scripts/llm_metrics.sh` to your AI server (e.g. `/config/scripts/llm_metrics.sh`)

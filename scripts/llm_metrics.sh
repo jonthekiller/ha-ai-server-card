@@ -1,5 +1,5 @@
 #!/bin/bash
-# Returns AI backend metrics (vLLM, SGLang, or ds4-server) in HA-compatible JSON:
+# Returns AI backend metrics (vLLM, SGLang, Tensorfold, or ds4-server) in HA-compatible JSON:
 #   {"running":N,"waiting":N,"ttft":N,"itl":N,"tps":N,"model":"...","uptime":N,"status":"healthy"}
 # tps = live generation rate in tok/s (delta of the cumulative generation
 # tokens counter between two polls, 0 when idle)
@@ -118,7 +118,7 @@ fi
 
 # ── vLLM ──────────────────────────────────────────────────
 if echo "$RAW" | grep -q '^vllm:'; then
-  SVC_MODEL=$($SSH "curl -s --max-time 3 localhost:${PORT}/v1/models" 2>/dev/null | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+  SVC_MODEL=$($SSH "curl -s --max-time 3 localhost:${PORT}/v1/models" 2>/dev/null | sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' | head -1)
   CLEAN_MODEL=$(echo "${SVC_MODEL:-unknown}" | sed 's/\\/\\\\/g; s/"/\\"/g')
 
   START_TIME=$(echo "$RAW" | grep '^process_start_time_seconds' | awk '{print $2}')
@@ -165,7 +165,7 @@ fi
 
 # ── SGLang ────────────────────────────────────────────────
 if echo "$RAW" | grep -q '^sglang:'; then
-  SVC_MODEL=$($SSH "curl -s --max-time 3 localhost:${PORT}/v1/models" 2>/dev/null | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+  SVC_MODEL=$($SSH "curl -s --max-time 3 localhost:${PORT}/v1/models" 2>/dev/null | sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' | head -1)
   CLEAN_MODEL=$(echo "${SVC_MODEL:-unknown}" | sed 's/\\/\\\\/g; s/"/\\"/g')
 
   START_TIME=$(echo "$RAW" | grep '^process_start_time_seconds' | awk '{print $2}')
@@ -204,9 +204,42 @@ if echo "$RAW" | grep -q '^sglang:'; then
   exit 0
 fi
 
+# ── Tensorfold ────────────────────────────────────────────
+if echo "$RAW" | grep -q '^tensorfold:'; then
+  SVC_MODEL=$($SSH "curl -s --max-time 3 localhost:${PORT}/v1/models" 2>/dev/null | sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' | head -1)
+  CLEAN_MODEL=$(echo "${SVC_MODEL:-unknown}" | sed 's/\\\\/\\\\\\\\/g; s/"/\\\\"/g')
+
+  RUNNING=$(echo "$RAW" | grep '^tensorfold:requests_running ' | awk '{print $2}' | head -1)
+  WAITING=$(echo "$RAW" | grep '^tensorfold:requests_waiting ' | awk '{print $2}' | head -1)
+  TTFT_SUM=$(echo "$RAW" | grep '^tensorfold:time_to_first_token_seconds_sum ' | awk '{print $2}' | head -1)
+  TTFT_COUNT=$(echo "$RAW" | grep '^tensorfold:time_to_first_token_seconds_count ' | awk '{print $2}' | head -1)
+  GEN_TOKENS=$(echo "$RAW" | grep '^tensorfold:generation_tokens_total ' | awk '{print $2}' | head -1)
+  # No native ITL histogram — derive avg decode time per round as ITL proxy
+  DECODE_S=$(echo "$RAW" | grep '^tensorfold_health:decode_seconds_total ' | awk '{print $2}' | head -1)
+  ROUNDS=$(echo "$RAW" | grep '^tensorfold_health:rounds_total ' | awk '{print $2}' | head -1)
+
+  RUNNING=${RUNNING:-0}
+  WAITING=${WAITING:-0}
+  TTFT_MS=0
+  ITL_MS=0
+  TPS=0
+
+  if [ -n "$TTFT_COUNT" ] && [ "$TTFT_COUNT" != "0" ]; then
+    TTFT_MS=$(awk "BEGIN {printf \"%d\", $TTFT_SUM / $TTFT_COUNT * 1000}")
+  fi
+  if [ -n "$ROUNDS" ] && [ "$ROUNDS" != "0" ] && [ -n "$DECODE_S" ]; then
+    ITL_MS=$(awk "BEGIN {printf \"%d\", $DECODE_S / $ROUNDS * 1000}")
+  fi
+  TPS=$(live_gen_tps "$PORT" "$GEN_TOKENS")
+
+  STATUS=$(detect_status $PORT)
+  echo "{\"running\":${RUNNING},\"waiting\":${WAITING},\"ttft\":${TTFT_MS},\"itl\":${ITL_MS},\"tps\":${TPS},\"model\":\"${CLEAN_MODEL}\",\"uptime\":0,\"status\":\"${STATUS}\"}"
+  exit 0
+fi
+
 # ── ds4-server ────────────────────────────────────────────
 if echo "$RAW" | grep -q '^ds4_'; then
-  DS_MODEL=$($SSH "curl -s --max-time 3 localhost:${PORT}/v1/models" 2>/dev/null | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+  DS_MODEL=$($SSH "curl -s --max-time 3 localhost:${PORT}/v1/models" 2>/dev/null | sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' | head -1)
   CLEAN_MODEL=$(echo "${DS_MODEL:-unknown}" | sed 's/\\/\\\\/g; s/"/\\"/g')
 
   DS_UPTIME=$(echo "$RAW" | grep -E '^ds4_uptime_seconds([ {]|$)' | awk '{s += $2} END {if (NR > 0 && s != "") printf "%d", s}')
