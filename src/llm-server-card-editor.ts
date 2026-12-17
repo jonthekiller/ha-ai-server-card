@@ -224,6 +224,44 @@ export class LlmServerCardEditor extends HTMLElement {
     this._fireConfigChanged();
   }
 
+  /** Apply one SparkDash field to a server, dropping the block when empty. */
+  private _withSparkdashField(
+    server: ServerConfig,
+    key: 'spark_id' | 'discover',
+    value: unknown,
+  ): ServerConfig {
+    const cur: any = { ...(server.sparkdash ?? {}) };
+    if (key === 'spark_id') {
+      const v = String(value ?? '').trim();
+      if (v) cur.spark_id = v;
+      else delete cur.spark_id;
+    } else {
+      cur.discover = value === true;
+    }
+    if (!cur.spark_id && !cur.discover) {
+      const rest = { ...server } as any;
+      delete rest.sparkdash;
+      return rest as ServerConfig;
+    }
+    return { ...server, sparkdash: cur };
+  }
+
+  private _setServerEntrySparkdash(
+    idx: number,
+    key: 'spark_id' | 'discover',
+    value: unknown,
+  ): void {
+    const servers = [...(this._config.servers || [])];
+    servers[idx] = this._withSparkdashField(servers[idx], key, value);
+    this._config.servers = servers;
+    this._fireConfigChanged();
+  }
+
+  private _setServerSparkdash(key: 'spark_id' | 'discover', value: unknown): void {
+    this._config.server = this._withSparkdashField(this._config.server, key, value);
+    this._fireConfigChanged();
+  }
+
   private _addServer(): void {
     const servers = [...(this._config.servers || [])];
     // Migrate from single server if first add
@@ -317,6 +355,23 @@ export class LlmServerCardEditor extends HTMLElement {
         srvWrap.appendChild(
           this._makeField('IP (optional)', (srv as any).ip ?? '', (v) => { this._setServerEntry(si, 'ip', v); }),
         );
+        // SparkDash source (URL/token live in HA's ai_server YAML block)
+        const sdEntry: any = (srv as any).sparkdash || {};
+        srvWrap.appendChild(
+          this._makeField(
+            'SparkDash spark id (optional — overrides metrics entities)',
+            sdEntry.spark_id ?? '',
+            (v) => { this._setServerEntrySparkdash(si, 'spark_id', v); },
+          ),
+        );
+        srvWrap.appendChild(
+          this._makeToggle(
+            'sparkdash-discover',
+            'SparkDash: auto-discover LLM ports/models',
+            sdEntry.discover === true,
+            (v) => { this._setServerEntrySparkdash(si, 'discover', v); },
+          ),
+        );
         const m: ServerMetrics = (srv as any).metrics || {};
         [
           ['gpu_entity', 'GPU entity'],
@@ -353,6 +408,23 @@ export class LlmServerCardEditor extends HTMLElement {
     container.appendChild(
       this._makeField('Server IP (optional)', (server as any).ip ?? '', (v) =>
         this._setServer('ip', v),
+      ),
+    );
+    // SparkDash source (URL/token live in HA's ai_server YAML block)
+    const sdSingle: any = (server as any).sparkdash || {};
+    container.appendChild(
+      this._makeField(
+        'SparkDash spark id (optional — overrides metrics entities)',
+        sdSingle.spark_id ?? '',
+        (v) => this._setServerSparkdash('spark_id', v),
+      ),
+    );
+    container.appendChild(
+      this._makeToggle(
+        'sparkdash-discover',
+        'SparkDash: auto-discover LLM ports/models',
+        sdSingle.discover === true,
+        (v) => this._setServerSparkdash('discover', v),
       ),
     );
     // Server Metrics (shared) — each picker on its own full-width line
@@ -681,6 +753,37 @@ export class LlmServerCardEditor extends HTMLElement {
       );
     });
     container.appendChild(styleGrid);
+
+    // SparkDash source (server must have a SparkDash spark id)
+    const sdLabel = document.createElement('div');
+    sdLabel.className = 'label';
+    sdLabel.style.cssText = 'margin-top:12px;margin-bottom:6px;';
+    sdLabel.textContent = 'SparkDash (optional — overrides metrics entity)';
+    container.appendChild(sdLabel);
+
+    container.appendChild(
+      this._makeField(
+        'SparkDash LLM port',
+        service.sparkdash_port != null ? String(service.sparkdash_port) : '',
+        (v) => {
+          const trimmed = v.trim();
+          const n = Math.round(Number(trimmed));
+          this._setService(
+            idx,
+            'sparkdash_port',
+            trimmed !== '' && Number.isFinite(n) && n > 0 ? n : undefined,
+          );
+        },
+        'number',
+      ),
+    );
+    container.appendChild(
+      this._makeField(
+        'SparkDash launcher id (enables Start/Stop)',
+        service.sparkdash_launcher ?? '',
+        (v) => this._setService(idx, 'sparkdash_launcher', v.trim() || undefined),
+      ),
+    );
 
     return container;
   }

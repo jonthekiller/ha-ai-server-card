@@ -1745,7 +1745,7 @@ const cardStyles = i$4`
 const CARD_NAME = "llm-server-card";
 const EDITOR_NAME = "llm-server-card-editor";
 const DEFAULT_REFRESH_INTERVAL = 30;
-const CARD_VERSION = "2026-09-21-18:51:27";
+const CARD_VERSION = "2026-12-17-21:32:40";
 function getMetricColorClass(value) {
   if (value >= 90) return "critical";
   if (value >= 75) return "warning";
@@ -1838,6 +1838,129 @@ function servicesForServer(services, serverIndex, totalServers) {
     const idx = s2.server_index ?? 0;
     return (idx >= 0 && idx < totalServers ? idx : 0) === serverIndex;
   });
+}
+function _num(v2) {
+  const n3 = Number(v2);
+  return Number.isFinite(n3) ? n3 : void 0;
+}
+function emptySparkdashSnapshot(sparkId) {
+  return { sparkId, fetchedAt: 0, online: false, llmMonitoring: false, llms: {} };
+}
+function parseSparkdashSnapshot(sparkId, raw) {
+  const d2 = raw ?? {};
+  const m2 = d2.metrics ?? {};
+  const llms = {};
+  if (Array.isArray(m2.llm)) {
+    for (const entry of m2.llm) {
+      const port = _num(entry?.port);
+      if (port !== void 0 && port > 0) {
+        llms[port] = { ...entry, port };
+      }
+    }
+  }
+  const gpu = m2.gpu ?? {};
+  const vram = gpu.vram ?? {};
+  const ram = m2.ram ?? {};
+  const uptime = _num(d2.uptime);
+  return {
+    sparkId,
+    fetchedAt: Date.now(),
+    online: d2.online !== false,
+    llmMonitoring: d2.llmMonitoring !== false,
+    uptime,
+    gpu: {
+      usage: _num(gpu.usage),
+      temperature: _num(gpu.temperature),
+      vramUsed: _num(vram.used),
+      vramTotal: _num(vram.total)
+    },
+    ram: { used: _num(ram.used), total: _num(ram.total) },
+    llms
+  };
+}
+function parseSparkdashLaunchers(raw) {
+  const d2 = raw ?? {};
+  const launchers = Array.isArray(d2.launchers) ? d2.launchers.filter((l2) => l2 && typeof l2.id === "string").map((l2) => ({
+    id: l2.id,
+    name: typeof l2.name === "string" ? l2.name : void 0,
+    port: _num(l2.port)
+  })) : [];
+  let statuses;
+  if (d2.statuses && typeof d2.statuses === "object") {
+    statuses = {};
+    for (const [id, value] of Object.entries(d2.statuses)) {
+      if (value === "running" || value === "stopped" || value === "unknown") {
+        statuses[id] = value;
+      }
+    }
+  }
+  return { launchers, statuses };
+}
+function _bindLauncher(llm, ports, launchers) {
+  const byPort = launchers.filter((l2) => l2.port === llm.port);
+  if (byPort.length === 1) return byPort[0].id;
+  if (ports.length === 1 && launchers.length === 1) return launchers[0].id;
+  const model = (llm.modelId || llm.models?.[0] || "").toLowerCase();
+  if (model) {
+    const byName = launchers.filter((l2) => (l2.name ?? "").toLowerCase() === model);
+    if (byName.length === 1) return byName[0].id;
+  }
+  return void 0;
+}
+function sparkdashDiscoveredServices(serverIndex, snapshot, explicit, usedNames) {
+  const llms = Object.values(snapshot.llms).sort((a2, b2) => a2.port - b2.port);
+  const launchers = snapshot.launchers ?? [];
+  const out = [];
+  if (!llms.length) {
+    const coveredLaunchers = new Set(
+      explicit.filter(
+        (s2) => (s2.server_index ?? 0) === serverIndex && s2.sparkdash_launcher && s2.sparkdash_port === void 0
+      ).map((s2) => s2.sparkdash_launcher)
+    );
+    for (const launcher of launchers) {
+      if (!launcher.id || coveredLaunchers.has(launcher.id)) continue;
+      let name = launcher.name || launcher.id;
+      if (usedNames.has(name)) name = `${name} (${launcher.id.slice(0, 6)})`;
+      usedNames.add(name);
+      out.push({
+        name,
+        server_index: serverIndex,
+        sparkdash_launcher: launcher.id
+      });
+    }
+    return out;
+  }
+  const ports = llms.map((l2) => l2.port);
+  const covered = new Set(
+    explicit.filter((s2) => (s2.server_index ?? 0) === serverIndex && s2.sparkdash_port !== void 0).map((s2) => s2.sparkdash_port)
+  );
+  for (const llm of llms) {
+    if (covered.has(llm.port)) continue;
+    const model = llm.modelId || llm.models?.[0] || void 0;
+    let name = model || `Port ${llm.port}`;
+    if (usedNames.has(name)) name = `${name} (${llm.port})`;
+    usedNames.add(name);
+    const launcher = _bindLauncher(llm, ports, launchers);
+    out.push({
+      name,
+      server_index: serverIndex,
+      sparkdash_port: llm.port,
+      ...launcher ? { sparkdash_launcher: launcher } : {}
+    });
+  }
+  return out;
+}
+function sparkdashPerf(llm) {
+  if (!llm) return { running: 0, waiting: 0, ttft: 0, itl: 0, tps: 0 };
+  const ttftSec = _num(llm.ttftP95Seconds) ?? _num(llm.ttftSeconds) ?? 0;
+  const itlMs = (_num(llm.itlP95Seconds) ?? 0) * 1e3;
+  return {
+    running: _num(llm.slots?.running) ?? 0,
+    waiting: _num(llm.slots?.waiting) ?? 0,
+    ttft: ttftSec * 1e3,
+    itl: itlMs,
+    tps: _num(llm.generationTps) ?? 0
+  };
 }
 const translations = {
   en: {
@@ -2217,6 +2340,33 @@ let LlmServerCardEditor = class extends HTMLElement {
     this._config.servers = servers;
     this._fireConfigChanged();
   }
+  /** Apply one SparkDash field to a server, dropping the block when empty. */
+  _withSparkdashField(server, key, value) {
+    const cur = { ...server.sparkdash ?? {} };
+    if (key === "spark_id") {
+      const v2 = String(value ?? "").trim();
+      if (v2) cur.spark_id = v2;
+      else delete cur.spark_id;
+    } else {
+      cur.discover = value === true;
+    }
+    if (!cur.spark_id && !cur.discover) {
+      const rest = { ...server };
+      delete rest.sparkdash;
+      return rest;
+    }
+    return { ...server, sparkdash: cur };
+  }
+  _setServerEntrySparkdash(idx, key, value) {
+    const servers = [...this._config.servers || []];
+    servers[idx] = this._withSparkdashField(servers[idx], key, value);
+    this._config.servers = servers;
+    this._fireConfigChanged();
+  }
+  _setServerSparkdash(key, value) {
+    this._config.server = this._withSparkdashField(this._config.server, key, value);
+    this._fireConfigChanged();
+  }
   _addServer() {
     const servers = [...this._config.servers || []];
     if (servers.length === 0 && this._config.server) {
@@ -2301,6 +2451,26 @@ let LlmServerCardEditor = class extends HTMLElement {
             this._setServerEntry(si, "ip", v2);
           })
         );
+        const sdEntry = srv.sparkdash || {};
+        srvWrap.appendChild(
+          this._makeField(
+            "SparkDash spark id (optional — overrides metrics entities)",
+            sdEntry.spark_id ?? "",
+            (v2) => {
+              this._setServerEntrySparkdash(si, "spark_id", v2);
+            }
+          )
+        );
+        srvWrap.appendChild(
+          this._makeToggle(
+            "sparkdash-discover",
+            "SparkDash: auto-discover LLM ports/models",
+            sdEntry.discover === true,
+            (v2) => {
+              this._setServerEntrySparkdash(si, "discover", v2);
+            }
+          )
+        );
         const m2 = srv.metrics || {};
         [
           ["gpu_entity", "GPU entity"],
@@ -2340,6 +2510,22 @@ let LlmServerCardEditor = class extends HTMLElement {
           "Server IP (optional)",
           server.ip ?? "",
           (v2) => this._setServer("ip", v2)
+        )
+      );
+      const sdSingle = server.sparkdash || {};
+      container.appendChild(
+        this._makeField(
+          "SparkDash spark id (optional — overrides metrics entities)",
+          sdSingle.spark_id ?? "",
+          (v2) => this._setServerSparkdash("spark_id", v2)
+        )
+      );
+      container.appendChild(
+        this._makeToggle(
+          "sparkdash-discover",
+          "SparkDash: auto-discover LLM ports/models",
+          sdSingle.discover === true,
+          (v2) => this._setServerSparkdash("discover", v2)
         )
       );
       const metrics = server.metrics || {};
@@ -2622,6 +2808,34 @@ let LlmServerCardEditor = class extends HTMLElement {
       );
     });
     container.appendChild(styleGrid);
+    const sdLabel = document.createElement("div");
+    sdLabel.className = "label";
+    sdLabel.style.cssText = "margin-top:12px;margin-bottom:6px;";
+    sdLabel.textContent = "SparkDash (optional — overrides metrics entity)";
+    container.appendChild(sdLabel);
+    container.appendChild(
+      this._makeField(
+        "SparkDash LLM port",
+        service.sparkdash_port != null ? String(service.sparkdash_port) : "",
+        (v2) => {
+          const trimmed = v2.trim();
+          const n3 = Math.round(Number(trimmed));
+          this._setService(
+            idx,
+            "sparkdash_port",
+            trimmed !== "" && Number.isFinite(n3) && n3 > 0 ? n3 : void 0
+          );
+        },
+        "number"
+      )
+    );
+    container.appendChild(
+      this._makeField(
+        "SparkDash launcher id (enables Start/Stop)",
+        service.sparkdash_launcher ?? "",
+        (v2) => this._setService(idx, "sparkdash_launcher", v2.trim() || void 0)
+      )
+    );
     return container;
   }
   /* ── Tab: Entities ────────────────────────── */
@@ -3034,11 +3248,16 @@ let LlmServerCard = class extends i$1 {
     super(...arguments);
     this._refreshing = false;
     this._lastUpdate = Date.now();
+    this._refreshIntervalMs = 0;
     this._pendingStatuses = /* @__PURE__ */ new Map();
     this._expandedServices = /* @__PURE__ */ new Map();
     this._changedServices = /* @__PURE__ */ new Set();
     this._previousServiceStatuses = /* @__PURE__ */ new Map();
     this._logFetchSeq = 0;
+    this._sparkdashSnapshots = /* @__PURE__ */ new Map();
+    this._sparkdashInFlight = false;
+    this._sparkdashBootstrapped = false;
+    this._sparkdashMissingWarned = false;
     this._onKeydown = (e2) => {
       if (e2.key === "Escape" && this._logModal) {
         this._closeLogs();
@@ -3077,7 +3296,10 @@ let LlmServerCard = class extends i$1 {
     if (!config.server && !config.servers) {
       throw new Error("Server or Servers configuration is required");
     }
-    if (!config.services || !Array.isArray(config.services)) {
+    if (!config.services) {
+      config = { ...config, services: [] };
+    }
+    if (!Array.isArray(config.services)) {
       throw new Error("Services array is required");
     }
     this._config = {
@@ -3101,6 +3323,7 @@ let LlmServerCard = class extends i$1 {
         ...config.options
       }
     };
+    this._sparkdashBootstrapped = false;
     this._setupRefresh();
   }
   _renderServerActions(server) {
@@ -3143,7 +3366,218 @@ let LlmServerCard = class extends i$1 {
   getCardSize() {
     if (!this._config) return 1;
     const servers = normalizeServers(this._config);
-    return Math.max(3, this._config.services.length + servers.length + 1);
+    return Math.max(3, this._effectiveServices().length + servers.length + 1);
+  }
+  /* ── SparkDash source ─────────────────────────────────── */
+  _sparkIds() {
+    if (!this._config) return [];
+    const ids = /* @__PURE__ */ new Set();
+    for (const s2 of normalizeServers(this._config)) {
+      if (s2.sparkdash?.spark_id) ids.add(s2.sparkdash.spark_id);
+    }
+    return [...ids];
+  }
+  _sparkdashIntervalMs() {
+    const raw = this._config?.options?.refresh_interval ?? DEFAULT_REFRESH_INTERVAL;
+    const secs = raw > 0 ? Math.max(5, raw) : DEFAULT_REFRESH_INTERVAL;
+    return secs * 1e3;
+  }
+  _isSnapshotFresh(snap) {
+    return snap.fetchedAt > 0 && Date.now() - snap.fetchedAt <= 3 * this._sparkdashIntervalMs();
+  }
+  async _callSparkdashApi(method, path, body) {
+    if (!this.hass) return { ok: false, error: "Home Assistant not ready" };
+    try {
+      const res = await this.hass.callWS({
+        type: "call_service",
+        domain: "ai_server",
+        service: "sparkdash_api",
+        service_data: { method, path, ...body ? { body } : {} },
+        return_response: true
+      });
+      const payload = res?.response;
+      return payload ?? { ok: false, error: "empty response" };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!this._sparkdashMissingWarned && /unknown service|not found/i.test(msg)) {
+        this._sparkdashMissingWarned = true;
+        console.warn(
+          "[llm-server-card] ai_server.sparkdash_api not found — update the ai_server integration"
+        );
+      }
+      return { ok: false, error: msg };
+    }
+  }
+  async _pollSparkdash(forceLaunchers = false) {
+    if (!this.hass) return;
+    const ids = this._sparkIds();
+    if (!ids.length || this._sparkdashInFlight) return;
+    this._sparkdashInFlight = true;
+    try {
+      await Promise.all(
+        ids.map(async (id) => {
+          const prev = this._sparkdashSnapshots.get(id) ?? emptySparkdashSnapshot(id);
+          const res = await this._callSparkdashApi("GET", `/api/sparks/${id}/metrics`);
+          let next;
+          if (res.ok && res.data) {
+            next = parseSparkdashSnapshot(id, res.data);
+            next.launchers = prev.launchers;
+            next.launcherStatuses = prev.launcherStatuses;
+            next.launchersFetchedAt = prev.launchersFetchedAt;
+          } else {
+            next = { ...prev, online: false, error: res.error ?? `HTTP ${res.status ?? "?"}` };
+          }
+          const needLaunchers = forceLaunchers || next.launchers === void 0 || !next.launchersFetchedAt || Date.now() - next.launchersFetchedAt > 15e3;
+          if (needLaunchers) {
+            const lr = await this._callSparkdashApi(
+              "GET",
+              `/api/sparks/${id}/llm-launchers?status=1`
+            );
+            if (lr.ok && lr.data) {
+              const parsed = parseSparkdashLaunchers(lr.data);
+              next = {
+                ...next,
+                launchers: parsed.launchers,
+                launcherStatuses: parsed.statuses,
+                launchersFetchedAt: Date.now()
+              };
+            }
+          }
+          this._sparkdashSnapshots.set(id, next);
+        })
+      );
+    } finally {
+      this._sparkdashInFlight = false;
+    }
+    this.requestUpdate();
+  }
+  _serverOf(service) {
+    if (!this._config) return void 0;
+    const servers = normalizeServers(this._config);
+    return servers[service.server_index ?? 0] ?? servers[0];
+  }
+  _isSparkdashService(service) {
+    const server = this._serverOf(service);
+    return !!server?.sparkdash && (service.sparkdash_port !== void 0 || service.sparkdash_launcher !== void 0);
+  }
+  /** Configured services + services discovered from SparkDash (`discover: true`). */
+  _effectiveServices() {
+    if (!this._config) return [];
+    const servers = normalizeServers(this._config);
+    const explicit = this._config.services ?? [];
+    const out = [...explicit];
+    const usedNames = new Set(explicit.map((s2) => s2.name));
+    servers.forEach((server, i3) => {
+      const sd = server.sparkdash;
+      if (!sd?.discover || !sd.spark_id) return;
+      const snap = this._sparkdashSnapshots.get(sd.spark_id);
+      if (!snap || !snap.online || !this._isSnapshotFresh(snap)) return;
+      out.push(...sparkdashDiscoveredServices(i3, snap, explicit, usedNames));
+    });
+    return out;
+  }
+  _serverMetricsView(server) {
+    const out = {};
+    if (server.sparkdash) {
+      const snap = this._sparkdashSnapshots.get(server.sparkdash.spark_id);
+      if (!snap || !snap.online || !this._isSnapshotFresh(snap)) return out;
+      if (snap.gpu?.usage !== void 0) out.gpu = snap.gpu.usage;
+      if (snap.gpu?.temperature !== void 0) out.temp = snap.gpu.temperature;
+      if (snap.gpu?.vramUsed !== void 0) out.gpuMemUsed = snap.gpu.vramUsed;
+      if (snap.gpu?.vramTotal !== void 0) out.gpuMemTotal = snap.gpu.vramTotal;
+      if (snap.ram?.used !== void 0 && snap.ram?.total) {
+        out.ram = snap.ram.used / snap.ram.total * 100;
+      }
+      return out;
+    }
+    const metrics = server.metrics;
+    if (!metrics || !this.hass) return out;
+    if (metrics.gpu_entity) {
+      const entity = this.hass.states[metrics.gpu_entity];
+      if (entity) out.gpu = parseFloat(entity.state) || 0;
+    }
+    if (metrics.memory_entity) {
+      const entity = this.hass.states[metrics.memory_entity];
+      if (entity) out.ram = parseFloat(entity.state) || 0;
+    }
+    if (metrics.temperature_entity) {
+      const entity = this.hass.states[metrics.temperature_entity];
+      if (entity) out.temp = parseFloat(entity.state) || 0;
+    }
+    return out;
+  }
+  _entityServiceStatus(service) {
+    if (!service.metrics_entity || !this.hass) return "unknown";
+    const entity = this.hass.states[service.metrics_entity];
+    if (!entity) return "unknown";
+    const statusAttr = entity.attributes?.status?.toLowerCase();
+    if (statusAttr === "healthy") return "running";
+    if (statusAttr === "stopped") return "stopped";
+    if (statusAttr === "starting") return "starting";
+    if (statusAttr === "unhealthy") return "restarting";
+    return "unknown";
+  }
+  _entityPerf(service) {
+    if (!service.metrics_entity || !this.hass) return void 0;
+    const entity = this.hass.states[service.metrics_entity];
+    if (!entity || entity.state === "unavailable" || entity.state === "unknown") {
+      return void 0;
+    }
+    const attrs = entity.attributes;
+    return {
+      running: Number(attrs.running) || 0,
+      waiting: Number(attrs.waiting) || 0,
+      ttft: Number(attrs.ttft) || 0,
+      itl: Number(attrs.itl) || 0,
+      tps: Number(attrs.tps) || 0
+    };
+  }
+  /** Compute the view without applying optimistic pending statuses. */
+  _computeServiceView(service) {
+    if (this._isSparkdashService(service)) {
+      const server = this._serverOf(service);
+      const snap = this._sparkdashSnapshots.get(server.sparkdash.spark_id);
+      if (!snap || !snap.online || !this._isSnapshotFresh(snap)) {
+        return { status: "unknown", sparkdash: true };
+      }
+      if (service.sparkdash_port === void 0) {
+        const state2 = service.sparkdash_launcher ? snap.launcherStatuses?.[service.sparkdash_launcher] : void 0;
+        return {
+          status: state2 === "running" ? "running" : state2 === "stopped" ? "stopped" : "unknown",
+          sparkdash: true
+        };
+      }
+      const llm = snap.llms[service.sparkdash_port];
+      if (!llm) {
+        return { status: snap.llmMonitoring ? "stopped" : "unknown", sparkdash: true };
+      }
+      const running = llm.available === true;
+      return {
+        status: running ? "running" : "stopped",
+        model: llm?.modelId || llm?.models?.[0] || void 0,
+        perf: running ? sparkdashPerf(llm) : void 0,
+        sparkdash: true
+      };
+    }
+    const uptimeRaw = service.metrics_entity ? this.hass?.states[service.metrics_entity]?.attributes?.uptime : void 0;
+    return {
+      status: this._entityServiceStatus(service),
+      model: service.metrics_entity ? this.hass?.states[service.metrics_entity]?.attributes?.model : void 0,
+      perf: this._entityPerf(service),
+      uptime: uptimeRaw !== void 0 && uptimeRaw !== null ? String(uptimeRaw) : void 0,
+      sparkdash: false
+    };
+  }
+  _serviceView(service) {
+    const view = this._computeServiceView(service);
+    const pending = this._pendingStatuses.get(service.name);
+    if (!pending) return view;
+    const confirmed = (pending.status === "starting" || pending.status === "restarting") && (view.status === "running" || view.status === "starting") || pending.status === "stopped" && (view.status === "stopped" || view.status === "restarting");
+    if (confirmed) {
+      this._clearPendingStatus(service.name);
+      return view;
+    }
+    return { ...view, status: pending.status };
   }
   render() {
     if (!this._config || !this.hass) {
@@ -3154,14 +3588,15 @@ let LlmServerCard = class extends i$1 {
     const multiServer = servers.length > 1;
     const serverBars = servers.map((server, i3) => b`
       ${multiServer ? this._renderServerSectionHeader(server) : ""}
-      ${server.metrics && options.show_server_metrics !== false ? this._renderServerMetrics(server.metrics, options) : ""}
+      ${(server.metrics || server.sparkdash) && options.show_server_metrics !== false ? this._renderServerMetrics(server, options) : ""}
       ${this._renderServerActions(server)}
     `);
+    const effectiveServices = this._effectiveServices();
     const flat = servers.flatMap(
-      (server, i3) => servicesForServer(this._config.services, i3, servers.length).map((s2) => ({
+      (server, i3) => servicesForServer(effectiveServices, i3, servers.length).map((s2) => ({
         server,
         service: s2,
-        rank: this._getServiceStatus(s2) === "running" ? 0 : 1
+        rank: this._serviceView(s2).status === "running" ? 0 : 1
       }))
     );
     flat.sort((a2, b2) => a2.rank - b2.rank);
@@ -3203,56 +3638,48 @@ let LlmServerCard = class extends i$1 {
       </div>
     `;
   }
-  _renderServerMetrics(metrics, options) {
+  _renderServerMetrics(server, options) {
+    const view = this._serverMetricsView(server);
     const items = [];
-    if (options.show_gpu !== false && metrics.gpu_entity) {
-      const entity = this.hass?.states[metrics.gpu_entity];
-      if (entity) {
-        const val = parseFloat(entity.state) || 0;
-        const cls = getMetricColorClass(val);
-        items.push(
-          this._renderServerMetric(
-            "mdi:chip",
-            this._messages.metric.gpu,
-            `${Math.round(val)}%`,
-            Math.min(100, val),
-            cls
-          )
-        );
-      }
+    if (options.show_gpu !== false && view.gpu !== void 0) {
+      const val = view.gpu;
+      const cls = getMetricColorClass(val);
+      items.push(
+        this._renderServerMetric(
+          "mdi:chip",
+          this._messages.metric.gpu,
+          `${Math.round(val)}%`,
+          Math.min(100, val),
+          cls
+        )
+      );
     }
-    if (options.show_ram !== false && metrics.memory_entity) {
-      const entity = this.hass?.states[metrics.memory_entity];
-      if (entity) {
-        const val = parseFloat(entity.state) || 0;
-        const cls = getMetricColorClass(val);
-        items.push(
-          this._renderServerMetric(
-            "mdi:memory",
-            this._messages.metric.ram,
-            `${Math.round(val)}%`,
-            Math.min(100, val),
-            cls
-          )
-        );
-      }
+    if (options.show_ram !== false && view.ram !== void 0) {
+      const val = view.ram;
+      const cls = getMetricColorClass(val);
+      items.push(
+        this._renderServerMetric(
+          "mdi:memory",
+          this._messages.metric.ram,
+          `${Math.round(val)}%`,
+          Math.min(100, val),
+          cls
+        )
+      );
     }
-    if (options.show_temp !== false && metrics.temperature_entity) {
-      const entity = this.hass?.states[metrics.temperature_entity];
-      if (entity) {
-        const temp = parseFloat(entity.state) || 0;
-        const pct = Math.min(100, temp / 100 * 100);
-        const cls = getMetricColorClass(pct);
-        items.push(
-          this._renderServerMetric(
-            "mdi:thermometer",
-            this._messages.metric.temp,
-            `${Math.round(temp)}°C`,
-            pct,
-            cls
-          )
-        );
-      }
+    if (options.show_temp !== false && view.temp !== void 0) {
+      const temp = view.temp;
+      const pct = Math.min(100, temp / 100 * 100);
+      const cls = getMetricColorClass(pct);
+      items.push(
+        this._renderServerMetric(
+          "mdi:thermometer",
+          this._messages.metric.temp,
+          `${Math.round(temp)}°C`,
+          pct,
+          cls
+        )
+      );
     }
     if (items.length === 0) return b``;
     return b`<div class="server-metrics-grid">${items}</div>`;
@@ -3271,7 +3698,7 @@ let LlmServerCard = class extends i$1 {
           >
           <button
             class="refresh-btn ${this._refreshing ? "spinning" : ""}"
-            @click=${this._handleRefresh}
+            @click=${() => this._handleRefresh(true)}
             title="${this._messages.card.refresh}"
           >
             <ha-icon icon="mdi:refresh"></ha-icon>
@@ -3294,7 +3721,7 @@ let LlmServerCard = class extends i$1 {
           >
           <button
             class="refresh-btn ${this._refreshing ? "spinning" : ""}"
-            @click=${this._handleRefresh}
+            @click=${() => this._handleRefresh(true)}
             title="${this._messages.card.refresh}"
           >
             <ha-icon icon="mdi:refresh"></ha-icon>
@@ -3336,7 +3763,7 @@ let LlmServerCard = class extends i$1 {
         </div>
       `;
     }
-    const ordered = services.map((s2) => ({ s: s2, rank: this._getServiceStatus(s2) === "running" ? 0 : 1 })).sort((a2, b2) => a2.rank - b2.rank).map(({ s: s2 }) => s2);
+    const ordered = services.map((s2) => ({ s: s2, rank: this._serviceView(s2).status === "running" ? 0 : 1 })).sort((a2, b2) => a2.rank - b2.rank).map(({ s: s2 }) => s2);
     return b`
       <div class="services-grid ${e({ compact: !!options.compact })}">
         ${ordered.map((service) => this._renderServiceCard(service, options))}
@@ -3344,10 +3771,10 @@ let LlmServerCard = class extends i$1 {
     `;
   }
   _renderServiceCard(service, options) {
-    const status = this._getServiceStatus(service);
+    const view = this._serviceView(service);
+    const status = view.status;
     const icon = service.icon || getServiceIcon(service.name);
-    const modelFromMetrics = service.metrics_entity ? this.hass?.states[service.metrics_entity]?.attributes?.model : void 0;
-    const model = options.show_model !== false ? modelFromMetrics : void 0;
+    const model = options.show_model !== false ? view.model : void 0;
     const expanded = this._isServiceExpanded(service.name, !!options.compact);
     return b`
       <div class="service-card" style="--service-color: ${service.color || "var(--primary-color)"}">
@@ -3377,25 +3804,22 @@ let LlmServerCard = class extends i$1 {
 
         <div class="service-body ${expanded ? "expanded" : ""}">
           <div class="service-body-inner">
-            ${options.show_performance !== false ? this._renderPerformance(service, status) : ""}
-            ${this._renderUptime(service, options)}
-            ${options.show_actions !== false ? this._renderActions(service, status) : ""}
+            ${options.show_performance !== false ? this._renderPerformance(view) : ""}
+            ${this._renderUptime(view, options)}
+            ${options.show_actions !== false ? this._renderActions(service, view) : ""}
           </div>
         </div>
       </div>
     `;
   }
-  _renderPerformance(service, status) {
-    if (!service.metrics_entity || !this.hass || status !== "running") return b``;
-    const entity = this.hass.states[service.metrics_entity];
-    if (!entity || entity.state === "unavailable" || entity.state === "unknown") return b``;
+  _renderPerformance(view) {
+    if (view.status !== "running" || !view.perf) return b``;
     const opts = this._config.options;
-    const attrs = entity.attributes;
-    const running = Number(attrs.running) || 0;
-    const waiting = Number(attrs.waiting) || 0;
-    const ttft = Number(attrs.ttft) || 0;
-    const itl = Number(attrs.itl) || 0;
-    const tps = Number(attrs.tps) || 0;
+    const running = view.perf.running;
+    const waiting = view.perf.waiting;
+    const ttft = view.perf.ttft;
+    const itl = view.perf.itl;
+    const tps = view.perf.tps;
     const ttftPct = Math.min(100, ttft / 8e3 * 100);
     const ttftColor = getMetricColorClass(ttftPct);
     const itlPct = Math.min(100, itl / 300 * 100);
@@ -3463,10 +3887,9 @@ let LlmServerCard = class extends i$1 {
     if (items.length === 0) return b``;
     return b`<div class="perf-section"><div class="perf-grid">${items}</div></div>`;
   }
-  _renderUptime(service, options) {
+  _renderUptime(view, options) {
     if (options.show_uptime === false) return b``;
-    const uptimeFromMetrics = service.metrics_entity ? this.hass?.states[service.metrics_entity]?.attributes?.uptime : void 0;
-    const uptimeVal = uptimeFromMetrics;
+    const uptimeVal = view.uptime;
     if (!uptimeVal) return b``;
     const displayUptime = () => {
       const secs = Number(uptimeVal);
@@ -3478,40 +3901,66 @@ let LlmServerCard = class extends i$1 {
       <span>${displayUptime()}</span>
     </div>`;
   }
-  _renderActions(service, status) {
+  _renderActions(service, view) {
+    const status = view.status;
     const actions = [];
-    if (service.start_service) {
-      actions.push(
-        this._renderActionButton(
-          this._messages.action.start,
-          "mdi:play",
-          service.start_service,
-          status === "running" || status === "starting" || status === "restarting",
-          service
-        )
-      );
-    }
-    if (service.stop_service) {
-      actions.push(
-        this._renderActionButton(
-          this._messages.action.stop,
-          "mdi:stop",
-          service.stop_service,
-          status === "stopped",
-          service
-        )
-      );
-    }
-    if (service.restart_service) {
-      actions.push(
-        this._renderActionButton(
-          this._messages.action.restart,
-          "mdi:restart",
-          service.restart_service,
-          false,
-          service
-        )
-      );
+    if (view.sparkdash) {
+      const launcher = service.sparkdash_launcher;
+      if (launcher) {
+        actions.push(
+          this._renderActionButton(
+            this._messages.action.start,
+            "mdi:play",
+            status === "running" || status === "starting" || status === "restarting",
+            () => this._handleSparkdashAction(service, "start")
+          ),
+          this._renderActionButton(
+            this._messages.action.stop,
+            "mdi:stop",
+            status === "stopped",
+            () => this._handleSparkdashAction(service, "stop")
+          )
+        );
+      } else {
+        const hint = "SparkDash: set sparkdash_launcher to enable Start/Stop";
+        actions.push(
+          this._renderActionButton(this._messages.action.start, "mdi:play", true, () => {
+          }, hint),
+          this._renderActionButton(this._messages.action.stop, "mdi:stop", true, () => {
+          }, hint)
+        );
+      }
+    } else {
+      if (service.start_service) {
+        actions.push(
+          this._renderActionButton(
+            this._messages.action.start,
+            "mdi:play",
+            status === "running" || status === "starting" || status === "restarting",
+            () => this._handleAction(this._messages.action.start, service.start_service, service)
+          )
+        );
+      }
+      if (service.stop_service) {
+        actions.push(
+          this._renderActionButton(
+            this._messages.action.stop,
+            "mdi:stop",
+            status === "stopped",
+            () => this._handleAction(this._messages.action.stop, service.stop_service, service)
+          )
+        );
+      }
+      if (service.restart_service) {
+        actions.push(
+          this._renderActionButton(
+            this._messages.action.restart,
+            "mdi:restart",
+            false,
+            () => this._handleAction(this._messages.action.restart, service.restart_service, service)
+          )
+        );
+      }
     }
     if (service.logs_target) {
       actions.push(
@@ -3530,13 +3979,13 @@ let LlmServerCard = class extends i$1 {
     if (actions.length === 0) return b``;
     return b`<div class="service-actions">${actions}</div>`;
   }
-  _renderActionButton(label, icon, service, disabled, serviceConfig) {
+  _renderActionButton(label, icon, disabled, onClick, title) {
     return b`
       <ha-icon-button
         .label="${label}"
         .disabled=${disabled}
-        title="${label}"
-        @click=${() => this._handleAction(label, service, serviceConfig)}
+        title="${title ?? label}"
+        @click=${() => onClick()}
         @click.stop
       >
         <ha-icon icon="${icon}"></ha-icon>
@@ -3544,36 +3993,14 @@ let LlmServerCard = class extends i$1 {
     `;
   }
   _getServiceStatus(service) {
-    const pending = this._pendingStatuses.get(service.name);
-    if (pending) {
-      if (service.metrics_entity && this.hass) {
-        const entity2 = this.hass.states[service.metrics_entity];
-        if (entity2) {
-          const statusAttr2 = entity2.attributes?.status?.toLowerCase();
-          if ((pending.status === "restarting" || pending.status === "starting") && (statusAttr2 === "healthy" || statusAttr2 === "starting")) {
-            this._clearPendingStatus(service.name);
-          } else if (pending.status === "stopped" && (statusAttr2 === "stopped" || statusAttr2 === "unhealthy")) {
-            this._clearPendingStatus(service.name);
-          }
-        }
-      }
-      return pending.status;
-    }
-    if (!service.metrics_entity || !this.hass) return "unknown";
-    const entity = this.hass.states[service.metrics_entity];
-    if (!entity) return "unknown";
-    const statusAttr = entity.attributes?.status?.toLowerCase();
-    if (statusAttr === "healthy") return "running";
-    if (statusAttr === "stopped") return "stopped";
-    if (statusAttr === "starting") return "starting";
-    if (statusAttr === "unhealthy") return "restarting";
-    return "unknown";
+    return this._serviceView(service).status;
   }
-  _setPendingStatus(serviceName, status) {
+  _setPendingStatus(serviceName, status, timeoutMs = 1e4) {
     this._clearPendingStatus(serviceName);
     const timer = window.setTimeout(() => {
       this._clearPendingStatus(serviceName);
-    }, 1e4);
+      this.requestUpdate();
+    }, timeoutMs);
     this._pendingStatuses.set(serviceName, { status, timer });
     this.requestUpdate();
   }
@@ -3600,6 +4027,41 @@ let LlmServerCard = class extends i$1 {
       );
     } catch (err) {
       console.error(`Failed to call ${service}:`, err);
+      this._clearPendingStatus(serviceConfig.name);
+      this._showToast(
+        formatMessage(this._messages, "toast", "failed", { name: serviceConfig.name }),
+        "error"
+      );
+    }
+  }
+  async _handleSparkdashAction(serviceConfig, action) {
+    if (!this.hass) return;
+    const server = this._serverOf(serviceConfig);
+    const sparkId = server?.sparkdash?.spark_id;
+    const launcher = serviceConfig.sparkdash_launcher;
+    if (!sparkId || !launcher) return;
+    const label = action === "start" ? this._messages.action.start : this._messages.action.stop;
+    this._setPendingStatus(
+      serviceConfig.name,
+      action === "start" ? "starting" : "stopped",
+      action === "start" ? 15 * 60 * 1e3 : 60 * 1e3
+    );
+    try {
+      const res = await this._callSparkdashApi(
+        "POST",
+        `/api/sparks/${sparkId}/llm-launchers/${launcher}/${action}`
+      );
+      if (!res.ok) throw new Error(res.error ?? `HTTP ${res.status ?? "?"}`);
+      this._showToast(
+        formatMessage(this._messages, "toast", "action_executed", {
+          name: label,
+          service: serviceConfig.name
+        }),
+        "success"
+      );
+      void this._pollSparkdash(true);
+    } catch (err) {
+      console.error(`SparkDash ${action} failed for ${serviceConfig.name}:`, err);
       this._clearPendingStatus(serviceConfig.name);
       this._showToast(
         formatMessage(this._messages, "toast", "failed", { name: serviceConfig.name }),
@@ -3804,29 +4266,36 @@ let LlmServerCard = class extends i$1 {
       </div>
     `;
   }
-  async _handleRefresh() {
+  async _handleRefresh(forceLaunchers = false) {
     this._refreshing = true;
     this.requestUpdate();
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await Promise.all([
+      this._pollSparkdash(forceLaunchers),
+      new Promise((resolve) => setTimeout(resolve, 500))
+    ]);
     this._refreshing = false;
     this._lastUpdate = Date.now();
     this.requestUpdate();
   }
   _setupRefresh() {
+    const rawInterval = this._config?.options?.refresh_interval ?? DEFAULT_REFRESH_INTERVAL;
+    const interval = rawInterval > 0 && this._sparkIds().length > 0 ? Math.max(5, rawInterval) : rawInterval;
+    if (interval === this._refreshIntervalMs) return;
     if (this._refreshInterval) {
       clearInterval(this._refreshInterval);
+      this._refreshInterval = void 0;
     }
-    const interval = this._config?.options?.refresh_interval ?? DEFAULT_REFRESH_INTERVAL;
+    this._refreshIntervalMs = interval;
     if (interval > 0) {
       this._refreshInterval = window.setInterval(() => {
-        this._handleRefresh();
+        void this._handleRefresh();
       }, interval * 1e3);
     }
   }
   updated() {
     if (this._config && this.hass) {
       const changed = /* @__PURE__ */ new Set();
-      for (const service of this._config.services) {
+      for (const service of this._effectiveServices()) {
         const currentStatus = this._getServiceStatus(service);
         const prevStatus = this._previousServiceStatuses.get(service.name);
         if (prevStatus !== void 0 && prevStatus !== currentStatus) {
@@ -3838,6 +4307,10 @@ let LlmServerCard = class extends i$1 {
     }
     if (this._config) {
       this._setupRefresh();
+      if (this.hass && !this._sparkdashBootstrapped && this._sparkIds().length > 0) {
+        this._sparkdashBootstrapped = true;
+        void this._pollSparkdash(true);
+      }
     }
   }
   connectedCallback() {
@@ -3849,7 +4322,9 @@ let LlmServerCard = class extends i$1 {
     window.removeEventListener("keydown", this._onKeydown);
     if (this._refreshInterval) {
       clearInterval(this._refreshInterval);
+      this._refreshInterval = void 0;
     }
+    this._refreshIntervalMs = 0;
     for (const [name] of this._pendingStatuses) {
       this._clearPendingStatus(name);
     }

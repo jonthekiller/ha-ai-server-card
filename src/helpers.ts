@@ -172,3 +172,231 @@ export function servicesForServer(
     return (idx >= 0 && idx < totalServers ? idx : 0) === serverIndex;
   });
 }
+
+/* ── SparkDash helpers ───────────────────────────────────────────────── */
+
+export interface SparkdashLlmInfo {
+  port: number;
+  available?: boolean;
+  modelId?: string | null;
+  models?: string[];
+  slots?: { running?: number; waiting?: number; total?: number };
+  generationTps?: number | null;
+  ttftP95Seconds?: number | null;
+  ttftSeconds?: number | null;
+  itlP95Seconds?: number | null;
+  contextLength?: number | null;
+}
+
+export interface SparkdashLauncher {
+  id: string;
+  name?: string;
+  port?: number | null;
+}
+
+export interface SparkdashSnapshot {
+  sparkId: string;
+  /** Timestamp of the last successful fetch */
+  fetchedAt: number;
+  online: boolean;
+  /** SparkDash LLM monitoring is enabled for this unit (false for workers) */
+  llmMonitoring: boolean;
+  error?: string;
+  uptime?: number;
+  gpu?: { usage?: number; temperature?: number; vramUsed?: number; vramTotal?: number };
+  ram?: { used?: number; total?: number };
+  llms: Record<number, SparkdashLlmInfo>;
+  launchers?: SparkdashLauncher[];
+  launchersFetchedAt?: number;
+  /** Launcher run states from `?status=1` (SparkDash SSH probe) */
+  launcherStatuses?: Record<string, 'running' | 'stopped' | 'unknown'>;
+}
+
+export interface ServicePerf {
+  running: number;
+  waiting: number;
+  ttft: number;
+  itl: number;
+  tps: number;
+}
+
+export interface ServiceView {
+  status: ServiceStatus;
+  model?: string;
+  perf?: ServicePerf;
+  uptime?: string;
+  sparkdash: boolean;
+}
+
+export interface ServerView {
+  gpu?: number;
+  gpuMemUsed?: number;
+  gpuMemTotal?: number;
+  ram?: number;
+  temp?: number;
+}
+
+function _num(v: unknown): number | undefined {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+export function emptySparkdashSnapshot(sparkId: string): SparkdashSnapshot {
+  return { sparkId, fetchedAt: 0, online: false, llmMonitoring: false, llms: {} };
+}
+
+/** Parse the JSON body of `GET /api/sparks/:id/metrics`. */
+export function parseSparkdashSnapshot(sparkId: string, raw: unknown): SparkdashSnapshot {
+  const d = (raw ?? {}) as Record<string, any>;
+  const m = (d.metrics ?? {}) as Record<string, any>;
+  const llms: Record<number, SparkdashLlmInfo> = {};
+  if (Array.isArray(m.llm)) {
+    for (const entry of m.llm) {
+      const port = _num(entry?.port);
+      if (port !== undefined && port > 0) {
+        llms[port] = { ...(entry as SparkdashLlmInfo), port };
+      }
+    }
+  }
+  const gpu = (m.gpu ?? {}) as Record<string, any>;
+  const vram = (gpu.vram ?? {}) as Record<string, any>;
+  const ram = (m.ram ?? {}) as Record<string, any>;
+  const uptime = _num(d.uptime);
+  return {
+    sparkId,
+    fetchedAt: Date.now(),
+    online: d.online !== false,
+    llmMonitoring: d.llmMonitoring !== false,
+    uptime,
+    gpu: {
+      usage: _num(gpu.usage),
+      temperature: _num(gpu.temperature),
+      vramUsed: _num(vram.used),
+      vramTotal: _num(vram.total),
+    },
+    ram: { used: _num(ram.used), total: _num(ram.total) },
+    llms,
+  };
+}
+
+/** Parse the JSON body of `GET /api/sparks/:id/llm-launchers[?status=1]`. */
+export function parseSparkdashLaunchers(raw: unknown): {
+  launchers: SparkdashLauncher[];
+  statuses?: Record<string, 'running' | 'stopped' | 'unknown'>;
+} {
+  const d = (raw ?? {}) as Record<string, any>;
+  const launchers = Array.isArray(d.launchers)
+    ? d.launchers
+        .filter((l: any) => l && typeof l.id === 'string')
+        .map((l: any) => ({
+          id: l.id as string,
+          name: typeof l.name === 'string' ? l.name : undefined,
+          port: _num(l.port),
+        }))
+    : [];
+  let statuses: Record<string, 'running' | 'stopped' | 'unknown'> | undefined;
+  if (d.statuses && typeof d.statuses === 'object') {
+    statuses = {};
+    for (const [id, value] of Object.entries(d.statuses)) {
+      if (value === 'running' || value === 'stopped' || value === 'unknown') {
+        statuses[id] = value;
+      }
+    }
+  }
+  return { launchers, statuses };
+}
+
+function _bindLauncher(
+  llm: SparkdashLlmInfo,
+  ports: number[],
+  launchers: SparkdashLauncher[],
+): string | undefined {
+  const byPort = launchers.filter((l) => l.port === llm.port);
+  if (byPort.length === 1) return byPort[0].id;
+  if (ports.length === 1 && launchers.length === 1) return launchers[0].id;
+  const model = (llm.modelId || llm.models?.[0] || '').toLowerCase();
+  if (model) {
+    const byName = launchers.filter((l) => (l.name ?? '').toLowerCase() === model);
+    if (byName.length === 1) return byName[0].id;
+  }
+  return undefined;
+}
+
+/**
+ * Build synthetic services from the LLM ports SparkDash reports for a server
+ * with `sparkdash.discover`. Explicit services (any service with the same
+ * `sparkdash_port` on that server) are never duplicated.
+ */
+export function sparkdashDiscoveredServices(
+  serverIndex: number,
+  snapshot: SparkdashSnapshot,
+  explicit: ServiceConfig[],
+  usedNames: Set<string>,
+): ServiceConfig[] {
+  const llms = Object.values(snapshot.llms).sort((a, b) => a.port - b.port);
+  const launchers = snapshot.launchers ?? [];
+  const out: ServiceConfig[] = [];
+
+  // No LLM entries (LLM monitoring off — typically a worker Spark): fall back
+  // to the model launchers SparkDash knows for that unit, with Start/Stop.
+  if (!llms.length) {
+    const coveredLaunchers = new Set(
+      explicit
+        .filter(
+          (s) =>
+            (s.server_index ?? 0) === serverIndex &&
+            s.sparkdash_launcher &&
+            s.sparkdash_port === undefined,
+        )
+        .map((s) => s.sparkdash_launcher),
+    );
+    for (const launcher of launchers) {
+      if (!launcher.id || coveredLaunchers.has(launcher.id)) continue;
+      let name = launcher.name || launcher.id;
+      if (usedNames.has(name)) name = `${name} (${launcher.id.slice(0, 6)})`;
+      usedNames.add(name);
+      out.push({
+        name,
+        server_index: serverIndex,
+        sparkdash_launcher: launcher.id,
+      });
+    }
+    return out;
+  }
+
+  const ports = llms.map((l) => l.port);
+  const covered = new Set(
+    explicit
+      .filter((s) => (s.server_index ?? 0) === serverIndex && s.sparkdash_port !== undefined)
+      .map((s) => s.sparkdash_port),
+  );
+  for (const llm of llms) {
+    if (covered.has(llm.port)) continue;
+    const model = llm.modelId || llm.models?.[0] || undefined;
+    let name = model || `Port ${llm.port}`;
+    if (usedNames.has(name)) name = `${name} (${llm.port})`;
+    usedNames.add(name);
+    const launcher = _bindLauncher(llm, ports, launchers);
+    out.push({
+      name,
+      server_index: serverIndex,
+      sparkdash_port: llm.port,
+      ...(launcher ? { sparkdash_launcher: launcher } : {}),
+    });
+  }
+  return out;
+}
+
+/** Convert a SparkDash LLM entry into the card's perf values (TTFT/ITL in ms). */
+export function sparkdashPerf(llm: SparkdashLlmInfo | undefined): ServicePerf {
+  if (!llm) return { running: 0, waiting: 0, ttft: 0, itl: 0, tps: 0 };
+  const ttftSec = _num(llm.ttftP95Seconds) ?? _num(llm.ttftSeconds) ?? 0;
+  const itlMs = (_num(llm.itlP95Seconds) ?? 0) * 1000;
+  return {
+    running: _num(llm.slots?.running) ?? 0,
+    waiting: _num(llm.slots?.waiting) ?? 0,
+    ttft: ttftSec * 1000,
+    itl: itlMs,
+    tps: _num(llm.generationTps) ?? 0,
+  };
+}

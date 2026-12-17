@@ -2,7 +2,7 @@
 
 A custom Home Assistant Lovelace card for managing AI inference servers. Monitor status, GPU/RAM/temperature metrics, and control services directly from your dashboard.
 
-![Version](https://img.shields.io/badge/version-1.4.0-blue)
+![Version](https://img.shields.io/badge/version-1.5.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 ## Screenshots
@@ -346,7 +346,72 @@ Set `logs_target` to the Docker container name on each service (or in the visual
 
 **Note:** the modal shows an inline error if the integration isn't installed yet — install it and restart HA first.
 
+## SparkDash Mode (dynamic source)
+
+The card can read live data from [SparkDash](https://github.com/MiaAI-Lab/sparkDash) instead of Home Assistant sensors, and start/stop the model launchers SparkDash knows about.
+
+Because SparkDash sends no CORS headers, the browser card never calls it directly — the `ai_server` HA integration proxies allowlisted requests server-side (`ai_server.sparkdash_api`).
+
+### 1. Configure the integration (one-time, HA-side)
+
+```yaml
+ai_server:
+  logs_script: /config/scripts/llm_logs.sh   # optional, default
+  sparkdash_url: http://192.168.1.100:5555    # optional, this is the default
+  sparkdash_token: ""                         # optional bearer token (if SPARKDASH_TOKEN is set)
+```
+
+Restart Home Assistant. Only these paths can be proxied: `GET /api/sparks`, `GET /api/sparks/:id/metrics`, `GET /api/sparks/:id/llm-launchers`, `POST /api/sparks/:id/llm-launchers/:lid/start|stop`.
+
+### 2. Configure the card
+
+```yaml
+servers:
+  - name: GX10
+    sparkdash:
+      spark_id: gx10        # id from GET /api/sparks
+      discover: true        # optional — auto-list LLM ports from SparkDash
+services: []
+```
+
+Or with explicit services (works without `discover`):
+
+```yaml
+servers:
+  - name: GX10
+    sparkdash:
+      spark_id: gx10
+services:
+  - name: DeepSeek-V4.1-Flash
+    sparkdash_port: 8888                              # LLM port on the spark
+    sparkdash_launcher: deepseek-v4-1-flash-1214-e7a284  # optional — enables Start/Stop
+```
+
+What comes from SparkDash when a service has `sparkdash_port` (and its server has a `sparkdash` block):
+
+- **Status** — `metrics.llm[].available` → running/stopped
+- **Model** — `modelId` (fallback `models[0]`)
+- **Performance** — running/waiting slots, `generationTps`, TTFT (`ttftP95Seconds`, fallback `ttftSeconds`, in ms) and ITL (`itlP95Seconds`, in ms)
+- **Server bars** — GPU usage, GPU memory (`gpu.vram.used/total`), RAM (`ram.used/total`), GPU temperature
+
+**Actions:** Start/Stop call the SparkDash model launcher (`/llm-launchers/:id/start|stop`). There is no restart endpoint upstream, so the restart button is not offered in SparkDash mode. Start can take minutes (launcher scripts); the status shows *starting* until SparkDash reports the port as available.
+
+**Discover mode:** `discover: true` lists every LLM port SparkDash reports for that spark as a service card (named after its model). Explicit services for the same `sparkdash_port` are not duplicated. Launcher binding is only applied when unambiguous (launcher `port` matches, single port + single launcher, or launcher name equals the model name); otherwise the cards show metrics without Start/Stop — set `sparkdash_launcher` explicitly to control them.
+
+A Spark with LLM monitoring off (SparkDash workers — workers can never enable it, only Head/Standalone units; Head is always on, Standalone has a checkbox) reports no LLM ports. For those units `discover: true` falls back to SparkDash's **model launchers**: one card per launcher with Start/Stop, status from SparkDash's launcher probe (`GET /api/sparks/:id/llm-launchers?status=1`), and no model/perf metrics (SparkDash has none for that unit).
+
+One server entry per SparkDash spark: add a second `servers[]` item with the other `sparkdash.spark_id` (e.g. `gx102`) to show both units in one card.
+
+**Failure handling:** if SparkDash is unreachable or the `ai_server` integration is not updated, SparkDash-configured services show `unknown` and the server bars are hidden; no error spam. Entity-based services (`metrics_entity`, `server.metrics`) keep working exactly as before.
+
 ## Changelog
+
+### v1.5.0
+- **SparkDash mode** — New dynamic data/action source: `servers[].sparkdash: { spark_id, discover }` reads status, model, performance (running/waiting slots, Gen tok/s, TTFT, ITL) and server bars (GPU usage, GPU memory, RAM, GPU temperature) from [SparkDash](https://github.com/MiaAI-Lab/sparkDash) instead of HA sensors, and starts/stops its model launchers (`services[].sparkdash_port`, `services[].sparkdash_launcher`).
+- **Discover mode** — `discover: true` lists LLM ports SparkDash reports for the spark (named after the model) and binds launchers when unambiguous; units without LLM monitoring (workers) fall back to their SparkDash model launchers with Start/Stop and launcher status.
+- **HA-side proxy** — New `ai_server.sparkdash_api` service (allowlisted GET/POST paths, optional `sparkdash_url` / `sparkdash_token` in the `ai_server:` YAML block) because SparkDash sends no CORS headers.
+- **Visual editor** — SparkDash spark id + discover toggle per server, SparkDash port/launcher id per service.
+- Existing entity-based configs (`metrics_entity`, `server.metrics`, HA service actions) are unchanged; SparkDash failures degrade to `unknown` without errors. Refresh timer is no longer reset by HA re-renders, and the `services` array now defaults to `[]` (useful for discover-only configs).
 
 ### v1.4.0
 - **Multi-server support** — A new `servers:` array lets you manage multiple physical machines (e.g. 2× DGX Spark) in a single card. Each entry declares its own `name`, `ip`, `metrics` and `customActions`.

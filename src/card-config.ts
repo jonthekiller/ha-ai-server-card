@@ -35,6 +35,11 @@ export interface ServiceConfig {
   // Style
   icon?: string;
   color?: string;
+  // SparkDash source (requires the server's `sparkdash` block). When set,
+  // status/model/performance come from SparkDash instead of `metrics_entity`.
+  sparkdash_port?: number;
+  // SparkDash model launcher id — enables Start/Stop through SparkDash
+  sparkdash_launcher?: string;
 }
 
 /**
@@ -47,12 +52,23 @@ export interface ServerMetrics {
 }
 
 /**
+ * SparkDash server-level configuration (URL/token live in HA's ai_server YAML)
+ */
+export interface ServerSparkdash {
+  /** SparkDash spark id, e.g. "gx10" */
+  spark_id: string;
+  /** Auto-list LLM ports from SparkDash as services (explicit services win) */
+  discover?: boolean;
+}
+
+/**
  * Server configuration
  */
 export interface ServerConfig {
   name: string;
   ip?: string;
   metrics?: ServerMetrics;
+  sparkdash?: ServerSparkdash;
   customActions?: CustomAction[];
 }
 

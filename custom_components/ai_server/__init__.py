@@ -2,38 +2,51 @@
 
 Minimal helper integration for the ha-ai-server-card Lovelace card.
 
-Exposes the `ai_server.get_logs` service which fetches the last lines of a
-Docker container's logs on the LLM server (via the HA-side script
-`/config/scripts/llm_logs.sh`) and returns them as a service response.
-The card calls the service over the websocket `call_service` command with
-`return_response: true` and displays the logs in a full-width modal.
+Exposes:
 
-Service data:
+- `ai_server.get_logs`: fetches the last lines of a Docker container's logs
+  on the LLM server (via the HA-side script `/config/scripts/llm_logs.sh`).
+- `ai_server.sparkdash_api`: server-side proxy for the SparkDash REST API
+  (the card's browser origin cannot call SparkDash directly — no CORS).
+
+Service data (get_logs):
     target: Docker container name on the LLM server (e.g. "qwen3.8-27b-sglang")
     lines:  how many lines to fetch (default 200, max 1000)
+
+Service data (sparkdash_api):
+    method: GET or POST
+    path:   allowlisted SparkDash API path (no arbitrary URLs)
+    body:   optional JSON object (POST only)
 
 No config flow: optional YAML configuration in configuration.yaml
 
     ai_server:
       logs_script: /config/scripts/llm_logs.sh   # default
+      sparkdash_url: http://192.168.1.100:5555    # default
+      sparkdash_token: ""                        # optional bearer token
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import re
+from urllib.parse import urlparse
 
+import aiohttp
 import voluptuous as vol
 
 from homeassistant.core import HomeAssistant, SupportsResponse
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 _LOGGER = logging.getLogger(__name__)
 
 DOMAIN = "ai_server"
 SERVICE_GET_LOGS = "get_logs"
+SERVICE_SPARKDASH_API = "sparkdash_api"
 
 DEFAULT_LOGS_SCRIPT = "/config/scripts/llm_logs.sh"
 DEFAULT_LINES = 200
@@ -42,6 +55,32 @@ MAX_LINES = 1000
 COMMAND_TIMEOUT = 30  # seconds, enforced on the script via `timeout`
 FETCH_TIMEOUT = 35  # seconds, hard Python-level cap
 MAX_LOG_BYTES = 100_000  # response payload cap
+
+DEFAULT_SPARKDASH_URL = "http://192.168.1.100:5555"
+SPARKDASH_TIMEOUT = 15  # seconds per request
+
+
+def _validate_http_url(value: object) -> str:
+    """Validate a plain http(s) base URL (no credentials, no query)."""
+    url = str(value).strip().rstrip("/")
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise vol.Invalid("expected an http:// or https:// URL")
+    if any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in url):
+        raise vol.Invalid("invalid url")
+    return url
+
+
+# Only these SparkDash paths may be proxied. No arbitrary URLs (no SSRF).
+SPARKDASH_GET_PATTERNS = (
+    re.compile(r"^/api/sparks$"),
+    re.compile(r"^/api/sparks/[A-Za-z0-9_-]+/metrics$"),
+    # `?status=1` asks SparkDash for the launcher running/stopped probe
+    re.compile(r"^/api/sparks/[A-Za-z0-9_-]+/llm-launchers(\?status=1)?$"),
+)
+SPARKDASH_POST_PATTERNS = (
+    re.compile(r"^/api/sparks/[A-Za-z0-9_-]+/llm-launchers/[A-Za-z0-9_-]+/(start|stop)$"),
+)
 
 # The domain must be declared in configuration.yaml for the component to be
 # set up (no config flow). An empty block (`ai_server:`) is allowed.
@@ -52,6 +91,10 @@ CONFIG_SCHEMA = vol.Schema(
             vol.Schema(
                 {
                     vol.Optional("logs_script", default=DEFAULT_LOGS_SCRIPT): cv.string,
+                    vol.Optional(
+                        "sparkdash_url", default=DEFAULT_SPARKDASH_URL
+                    ): _validate_http_url,
+                    vol.Optional("sparkdash_token", default=""): cv.string,
                 }
             ),
         )
@@ -79,6 +122,14 @@ SERVICE_GET_LOGS_SCHEMA = vol.Schema(
     }
 )
 
+SERVICE_SPARKDASH_API_SCHEMA = vol.Schema(
+    {
+        vol.Required("method"): vol.All(str, vol.Upper, vol.In(["GET", "POST"])),
+        vol.Required("path"): cv.string,
+        vol.Optional("body"): vol.Any(dict, None),
+    }
+)
+
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the AI Server component from YAML (no config entries)."""
@@ -86,9 +137,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     if not isinstance(domain_config, dict):
         domain_config = {}
     logs_script = domain_config.get("logs_script", DEFAULT_LOGS_SCRIPT)
+    sparkdash_url = _validate_http_url(
+        domain_config.get("sparkdash_url") or DEFAULT_SPARKDASH_URL
+    )
+    sparkdash_token = domain_config.get("sparkdash_token") or ""
 
     _LOGGER.info(
-        "AI Server integration loaded (logs_script=%s)", logs_script
+        "AI Server integration loaded (logs_script=%s, sparkdash_url=%s)",
+        logs_script,
+        sparkdash_url,
     )
 
     async def _handle_get_logs(call) -> dict:
@@ -144,6 +201,80 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         SERVICE_GET_LOGS,
         _handle_get_logs,
         schema=SERVICE_GET_LOGS_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+
+    last_proxy_error: dict[str, float] = {}
+
+    def _proxy_error(error: str) -> dict:
+        """Log at warning level, rate-limited to once per 60 s per message."""
+        now = hass.loop.time()
+        if now - last_proxy_error.get(error, -60.0) >= 60.0:
+            last_proxy_error[error] = now
+            _LOGGER.warning("ai_server.sparkdash_api: %s", error)
+        return {"ok": False, "status": None, "data": None, "error": error}
+
+    async def _handle_sparkdash_api(call) -> dict:
+        """Proxy an allowlisted request to the SparkDash REST API."""
+        method = call.data["method"]
+        path = call.data["path"].strip()
+        body = call.data.get("body")
+
+        patterns = (
+            SPARKDASH_GET_PATTERNS if method == "GET" else SPARKDASH_POST_PATTERNS
+        )
+        if not any(p.match(path) for p in patterns):
+            return {
+                "ok": False,
+                "status": None,
+                "data": None,
+                "error": f"path not allowed: {method} {path}",
+            }
+
+        headers = {"Accept": "application/json"}
+        if sparkdash_token:
+            headers["Authorization"] = f"Bearer {sparkdash_token}"
+
+        session = async_get_clientsession(hass)
+        url = f"{sparkdash_url}{path}"
+        try:
+            async with session.request(
+                method,
+                url,
+                json=body if method == "POST" else None,
+                headers=headers,
+                timeout=aiohttp.ClientTimeout(total=SPARKDASH_TIMEOUT),
+            ) as resp:
+                text = await resp.text()
+                parsed = None
+                if text:
+                    try:
+                        parsed = json.loads(text)
+                    except ValueError:
+                        parsed = None
+                if resp.status >= 400:
+                    return {
+                        "ok": False,
+                        "status": resp.status,
+                        "data": None,
+                        "error": f"SparkDash HTTP {resp.status}: {text[:200]}",
+                    }
+                data = parsed if parsed is not None else text
+                return {"ok": True, "status": resp.status, "data": data, "error": None}
+        except TimeoutError:
+            return _proxy_error(
+                f"Timed out after {SPARKDASH_TIMEOUT}s calling SparkDash {method} {path}"
+            )
+        except aiohttp.ClientError as err:
+            return _proxy_error(f"SparkDash request failed ({url}): {err}")
+        except Exception as err:  # noqa: BLE001 - never raise out of the service
+            return _proxy_error(f"SparkDash request failed ({url}): {err}")
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SPARKDASH_API,
+        _handle_sparkdash_api,
+        schema=SERVICE_SPARKDASH_API_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )
 

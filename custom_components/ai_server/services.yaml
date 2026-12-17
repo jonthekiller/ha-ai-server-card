@@ -4,14 +4,12 @@ get_logs:
       required: true
       example: "qwen3.8-27b-sglang"
       selector:
-        text:
-          placeholder: "Docker container name on the LLM server"
+        text: {}
     host:
       required: false
       example: "192.168.1.50"
       selector:
-        text:
-          placeholder: "Optional IP/hostname of the LLM server"
+        text: {}
     lines:
       required: false
       default: 200
@@ -21,3 +19,23 @@ get_logs:
           min: 1
           max: 1000
           mode: box
+
+sparkdash_api:
+  fields:
+    method:
+      required: true
+      example: "GET"
+      selector:
+        select:
+          options:
+            - GET
+            - POST
+    path:
+      required: true
+      example: "/api/sparks/gx10/metrics"
+      selector:
+        text: {}
+    body:
+      required: false
+      selector:
+        object:
